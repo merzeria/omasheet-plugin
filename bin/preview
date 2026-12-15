@@ -8,8 +8,14 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 out="${1:-$repo/preview.png}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/config" "$work/home/.local/share/omasheet" "$work/shots"
-cp "$repo/tests/preview-characters.json" "$work/home/.local/share/omasheet/characters.json"
+mkdir -p "$work/config" "$work/home/Documents/Omasheet" "$work/home/.config" "$work/shots"
+cp "$repo/tests/preview-characters.json" "$work/home/Documents/Omasheet/characters.json"
+# Its own config folder, so even the Documents folder is the made-up one;
+# the rest (theme, fonts) is linked from the real one.
+for item in "${XDG_CONFIG_HOME:-$HOME/.config}"/*; do
+  [[ $(basename "$item") == user-dirs.dirs ]] || ln -s "$item" "$work/home/.config/$(basename "$item")"
+done
+echo "XDG_DOCUMENTS_DIR=\"$work/home/Documents\"" > "$work/home/.config/user-dirs.dirs"
 for item in "$OMARCHY_PATH"/shell/*; do
   [[ $(basename "$item") == shell.qml ]] || ln -s "$item" "$work/config/$(basename "$item")"
 done
@@ -67,7 +73,7 @@ ShellRoot {
   }
 }
 EOF
-command="export HOME=${work@Q}/home XDG_STATE_HOME=${HOME@Q}/.local/state XDG_CONFIG_HOME=${HOME@Q}/.config OMARCHY_PATH=${OMARCHY_PATH@Q} QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE=; cd ${work@Q}; exec timeout 40 quickshell -p ${work@Q}/config --no-color >${work@Q}/log 2>&1"
+command="export HOME=${work@Q}/home XDG_STATE_HOME=${HOME@Q}/.local/state XDG_CONFIG_HOME=${work@Q}/home/.config OMARCHY_PATH=${OMARCHY_PATH@Q} QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE=; cd ${work@Q}; exec timeout 40 quickshell -p ${work@Q}/config --no-color >${work@Q}/log 2>&1"
 hyprctl dispatch "hl.dsp.exec_cmd($(jq -Rn --arg c "bash -c ${command@Q}" '$c'), { float = true, no_initial_focus = true })" >/dev/null
 for _ in $(seq 1 80); do
   grep -qE "SAVED dice|ERR" "$work/log" 2>/dev/null && break

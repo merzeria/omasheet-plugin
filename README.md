@@ -61,7 +61,11 @@ seen; each table is kept in `~/.cache/omasheet` for 30 days, and only
 feature names and table values are used. Without the wiki everything except
 the feature names still works.
 
-Characters are saved in `~/.local/share/omasheet/characters.json`.
+Characters are saved in `~/Documents/Omasheet/characters.json`, beside the
+sheets the Omasheet app makes. To move to another computer, copy the whole
+`Omasheet` folder across: sheets kept inside it stay linked wherever the
+folder ends up. Sheets elsewhere keep their full path, so copy those to the
+same place, or move them into the folder first and link them again.
 Sheet updates need pypdf: `omarchy pkg add python-pypdf`.
 
 IPC: `omarchy-shell io.github.merzeria.omasheet toggle | dice | characters | sheet | roll "2d6+3"`

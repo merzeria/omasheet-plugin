@@ -156,3 +156,18 @@ console.log("models: all tests passed")
 var extras = { bonuses: { attack: 1 }, traits: ["Firearms Mastery"], profs: [{ type: "language", name: "Giant" }] }
 same(C.parseStore(C.serializeStore([C.normalizeCharacter({ id: "x", name: "X", extras: extras })]))[0].extras, extras)
 same(C.normalizeCharacter({ id: "y", name: "Y", extras: "nope" }).extras, null)
+
+// The folder travels: a sheet inside it is saved by its place there.
+{
+  const folder = "/home/a/Documents/Omasheet"
+  const moved = C.parseStore(JSON.stringify({ characters: [
+    { id: "a", name: "A", pdf: "A.pdf" }, { id: "b", name: "B", pdf: "/elsewhere/B.pdf" }, { id: "c", name: "C", pdf: "../up.pdf" }] }), folder)
+  assert.strictEqual(moved[0].pdf, folder + "/A.pdf")
+  assert.strictEqual(moved[1].pdf, "/elsewhere/B.pdf")
+  assert.strictEqual(moved[2].pdf, "")
+  const saved = JSON.parse(C.serializeStore(moved, folder)).characters
+  assert.strictEqual(saved[0].pdf, "A.pdf")
+  assert.strictEqual(saved[1].pdf, "/elsewhere/B.pdf")
+  same(C.parseStore(C.serializeStore(moved, folder), folder), moved)
+  console.log("folder: all tests passed")
+}

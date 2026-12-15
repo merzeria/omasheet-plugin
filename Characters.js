@@ -176,21 +176,39 @@ function nameList(raw, limit) {
   return out
 }
 
-function parseStore(text) {
+// A sheet in the list's own folder is saved by its path from there, so the
+// folder can move between computers and still find it. In memory every path
+// is whole.
+function absolutePdf(pdf, folder) {
+  var p = String(pdf === undefined || pdf === null ? "" : pdf)
+  if (p === "" || p.charAt(0) === "/" || !folder) return p
+  if (p.split("/").indexOf("..") >= 0) return ""
+  return folder + "/" + p
+}
+
+function portablePdf(pdf, folder) {
+  var p = String(pdf || "")
+  return folder && p.indexOf(folder + "/") === 0 ? p.slice(folder.length + 1) : p
+}
+
+function parseStore(text, folder) {
   var data
   try { data = JSON.parse(String(text || "")) } catch (e) { return [] }
   var list = data && Array.isArray(data.characters) ? data.characters : []
   var out = []
   var seen = {}
   for (var i = 0; i < list.length && out.length < MAX_CHARACTERS; i++) {
-    var c = normalizeCharacter(list[i])
+    var raw = list[i]
+    if (raw && typeof raw === "object") raw = Object.assign({}, raw, { pdf: absolutePdf(raw.pdf, folder) })
+    var c = normalizeCharacter(raw)
     if (c && !seen[c.id]) { seen[c.id] = true; out.push(c) }
   }
   return out
 }
 
-function serializeStore(characters) {
-  return JSON.stringify({ version: 1, characters: characters }, null, 2) + "\n"
+function serializeStore(characters, folder) {
+  var list = characters.map(function(c) { return Object.assign({}, c, { pdf: portablePdf(c.pdf, folder) }) })
+  return JSON.stringify({ version: 1, characters: list }, null, 2) + "\n"
 }
 
 // What the sheet helper read from a PDF, turned into a new character.

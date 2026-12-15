@@ -51,8 +51,11 @@ Panel {
 
   // ---- Character state
 
-  readonly property string dataDir: Quickshell.env("HOME") + "/.local/share/omasheet"
-  readonly property string storePath: dataDir + "/characters.json"
+  // The list lives in Documents/Omasheet, beside the sheets the app makes,
+  // where it is easy to find, back up or copy to another computer. Empty
+  // until the folder is known and any old list has moved in.
+  property string dataDir: ""
+  readonly property string storePath: dataDir === "" ? "" : dataDir + "/characters.json"
   // The interpreter that runs sheet.py, isolated from the user's Python
   // environment.
   readonly property var pythonCmd: ["python3", "-I"]
@@ -290,7 +293,7 @@ Panel {
     atomicWrites: true
     onFileChanged: reload()
     onLoaded: {
-      root.characters = Chars.parseStore(text())
+      root.characters = Chars.parseStore(text(), root.dataDir)
       Qt.callLater(root.ensurePlans)
       Qt.callLater(root.ensureStats)
     }
@@ -306,16 +309,38 @@ Panel {
     onExited: function(exitCode) { root.hasApp = exitCode === 0 }
   }
 
+  property string documentsDir: ""
   Process {
-    id: mkdirProc
-    command: ["mkdir", "-p", root.dataDir]
+    id: documentsProc
+    command: ["sh", "-c", "xdg-user-dir DOCUMENTS 2>/dev/null || true"]
     running: true
+    stdout: StdioCollector { id: documentsOut }
+    onExited: function(exitCode) {
+      var dir = exitCode === 0 ? documentsOut.text.trim() : ""
+      // xdg-user-dir answers with the home folder itself when no Documents
+      // folder is set up; the list never goes loose in there.
+      var home = Quickshell.env("HOME")
+      if (dir === "" || dir.charAt(0) !== "/" || dir === home) dir = home + "/Documents"
+      root.documentsDir = dir + "/Omasheet"
+      moveProc.running = true
+    }
+  }
+
+  // The list used to be hidden in ~/.local/share/omasheet. It is copied over
+  // once, and the old file renamed so nothing goes on reading a stale copy.
+  // The paths are arguments, never part of the script.
+  Process {
+    id: moveProc
+    command: ["sh", "-c",
+      'mkdir -p "$1" && if [ ! -e "$1/characters.json" ] && [ -e "$2" ]; then cp "$2" "$1/characters.json" && mv "$2" "$2.old"; fi',
+      "sh", root.documentsDir, Quickshell.env("HOME") + "/.local/share/omasheet/characters.json"]
+    onExited: root.dataDir = root.documentsDir
   }
 
   function save(list) {
     root.characters = list
     root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, list.length - 1))
-    store.setText(Chars.serializeStore(list))
+    store.setText(Chars.serializeStore(list, root.dataDir))
   }
 
   function characterById(id) {
