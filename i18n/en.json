@@ -1,5 +1,5 @@
 {
-  "tooltip": "Dice and characters",
+  "tooltip": "Dice and characters · middle click opens the Omasheet app",
   "tooltipLast": "Last roll: %1 = %2",
   "tab.dice": "Dice",
   "tab.characters": "Characters",
@@ -48,11 +48,12 @@
   "chars.addManual": "Add by hand",
   "chars.namePlaceholder": "Name",
   "chars.classPlaceholder": "Class",
-  "chars.keys": "↑↓ pick · Enter give XP or set level · p write sheet · o open · n add",
+  "chars.keys": "↑↓ pick · Enter give XP or set level · p write sheet · o open · e app · n add",
   "pick.title": "Pick a character sheet",
   "status.reading": "Reading the sheet…",
   "status.writing": "Writing %1's sheet…",
   "status.added": "Added %1",
+  "status.noApp": "The Omasheet app isn't installed. It's at github.com/merzeria/omasheet.",
   "status.written": "Updated %1's sheet",
   "status.multiclass": "Updated %1's XP. Their sheet is multiclass, so set the levels there by hand",
   "status.levelUp": "%1 reached level %2!",
@@ -90,6 +91,8 @@
   "levelup.loading": "Working out the level-up…",
   "levelup.app": "Level up in Omasheet",
   "levelup.appTip": "Choose an ability increase or feat, a subclass and spells in the Omasheet app, and write them all to the sheet",
+  "app.open": "Omasheet",
+  "app.openTip": "Open the character in the Omasheet app (e, or middle click the d20)",
   "levelup.failed": "Couldn't work out the level-up from the sheet",
   "levelup.retry": "Try again",
   "levelup.levelLine": "Level %1: %2",
@@ -186,5 +189,5 @@
   "sheet.critTip": "Critical hit: the damage dice roll twice",
   "sheet.reload": "Reload from sheet",
   "sheet.reloadTip": "Read the numbers again, after editing the PDF elsewhere",
-  "sheet.keys": "↑↓ character · Enter or h hit points · r short rest · l long rest · d hit die · 1–9 use · i initiative · a/s adv/dis"
+  "sheet.keys": "↑↓ character · Enter or h hit points · r short rest · l long rest · d hit die · 1–9 use · e app · i initiative · a/s adv/dis"
 }

@@ -5,7 +5,11 @@ A d20 in the [Omarchy](https://omarchy.org) bar: a dice tray for D&D 5e and Mons
 
 ![The Characters, Sheet and Dice tabs, with made-up characters](preview.png)
 
-- **Left click** opens the tray, **right click** rolls the tray's current dice.
+- **Left click** opens the tray, **right click** rolls the tray's current dice,
+  **middle click** opens the [Omasheet app](https://github.com/merzeria/omasheet) on
+  the character last looked at (also *Omasheet* in the panel, or `e`). The panel
+  and the app share one character list, and each follows the other's changes as
+  they're saved.
 - **Dice:** click a die to add it, right click to take one away; modifier,
   advantage/disadvantage; MotW mode rolls 2d6 + rating with full / mixed / miss.
   Type any roll: `4d6kh3`, `2d20kl1+5`, `4d6dl1`, `d%`, `1d8+1d6-1`.

@@ -10,6 +10,11 @@ has a box per use: *Use* (or `1`–`9`) spends one, the arrow gives one back.
 (`r`) brings back what recharges on one; *Long rest* (`l`) now also brings
 back resources and hit dice: all of them in the 2024 rules, half in 2014.
 
+The Omasheet app is a click away: middle click the d20, press `e`, or use
+the *Omasheet* button at the top of the Characters and Sheet tabs. It opens
+on the character you're looking at, or, when the app is already open, its
+window switches to that character and comes to the front.
+
 `sheet.py` follows the app's: on Windows its cache is in
 `%LOCALAPPDATA%\Omasheet\cache`, and making a new sheet works on a drive
 without hard links, such as a FAT USB stick.

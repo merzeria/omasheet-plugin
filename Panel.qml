@@ -352,6 +352,7 @@ Panel {
   // The Omasheet app is a separate install; its button shows only when it's
   // there. Asked again each time the panel opens, so installing it later counts.
   property bool hasApp: false
+  Component.onCompleted: appCheck.running = true
   Process {
     id: appCheck
     command: ["sh", "-c", "command -v omasheet"]
@@ -599,8 +600,33 @@ Panel {
 
   // The Omasheet app takes level-ups with choices: an ability increase or a
   // feat, a subclass, spells.
+  // An open window takes the character and comes to the front (the app
+  // keeps one window per list); otherwise the app starts on it. The id goes
+  // in as an argument, never into the script's text.
+  // The bar's middle click: the app, on the character last looked at. With
+  // no app installed, the panel opens to say so.
+  function openSelectedInApp() {
+    if (!root.hasApp) {
+      open()
+      setStatus(strings.t("status.noApp"), true)
+      return
+    }
+    openInApp(root.selectedCharacter ? root.selectedCharacter.id : "")
+  }
+
   function openInApp(id) {
-    Quickshell.execDetached(["omasheet", id])
+    if (!root.hasApp) {
+      setStatus(strings.t("status.noApp"), true)
+      return
+    }
+    Quickshell.execDetached(["sh", "-c",
+      "addr=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.class == \"omasheet\") | .address' | head -n1)\n" +
+      "if [ -n \"$addr\" ]; then\n" +
+      "  omasheet \"$1\" >/dev/null 2>&1\n" +
+      "  hyprctl dispatch \"hl.dsp.focus({ window = \\\"address:$addr\\\" })\" >/dev/null 2>&1 || hyprctl dispatch focuswindow \"address:$addr\" >/dev/null 2>&1\n" +
+      "elif command -v uwsm-app >/dev/null; then exec setsid uwsm-app -- omasheet \"$1\"\n" +
+      "else exec setsid omasheet \"$1\"; fi",
+      "sh", id || ""])
     root.close()
   }
 
@@ -883,6 +909,7 @@ Panel {
           if (!sc) return
           if (t === "h" || t === "H") hpField.forceActiveFocus()
           else if (t === "l" || t === "L") root.restCharacter(sc.id)
+          else if (t === "e" || t === "E") root.openInApp(sc.id)
           else if (t === "r" || t === "R") root.shortRest(sc.id)
           else if (t === "d" || t === "D") root.spendHitDie(sc.id)
           else if ("123456789".indexOf(t) >= 0) root.useResourceAt("123456789".indexOf(t))
@@ -895,6 +922,7 @@ Panel {
           else if (!c) return
           else if (t === "p" || t === "P") { if (c.pdf !== "") root.queueWrite(c.id) }
           else if (t === "o" || t === "O") root.openSheet(c)
+          else if (t === "e" || t === "E") root.openInApp(c.id)
         }
       }
 
@@ -931,6 +959,20 @@ Panel {
               { value: "sheet", label: strings.t("tab.sheet"), icon: "󰈙" }
             ]
             onChanged: function(v) { root.tab = v }
+          }
+
+          Button {
+            objectName: "openAppButton"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.hasApp && root.tab !== "dice"
+            iconText: "\u{F03CC}"
+            text: strings.t("app.open")
+            tooltipText: strings.t("app.openTip")
+            bordered: true
+            foreground: root.fg
+            fontFamily: root.fontFamily
+            onClicked: root.openInApp(root.selectedCharacter ? root.selectedCharacter.id : "")
           }
 
           ButtonGroup {

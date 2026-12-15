@@ -77,6 +77,7 @@ BarWidget {
       : strings.t("tooltip")
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.RightButton) { if (root.panelItem) root.panelItem.rollPool() }
+      else if (mouseButton === Qt.MiddleButton) { if (root.panelItem) root.panelItem.openSelectedInApp() }
       else root.togglePanel()
     }
   }
