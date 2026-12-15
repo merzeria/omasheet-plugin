@@ -344,3 +344,49 @@ console.log("resources ok")
   same([t.kind, t.text], ["1st-level", "a b\n\nc"])
   console.log("spells ok")
 }
+
+// death saves, conditions and exhaustion (Resources.js), as the app keeps them
+{
+  const R = load("Resources.js")
+  let c = { className: "Fighter", sheetLevel: 3, rules: "2024", hp: { max: 20, current: 0, temp: 0 }, extras: { keep: 1 } }
+  assert(R.deathSaves(c).down)
+  assert.strictEqual(R.deathSave({ hp: { max: 20, current: 4 } }, 15), null)        // not down
+  let r = R.deathSave(c, 12)
+  same([r.outcome, r.success, r.fail, r.hp], ["success", 1, 0, null])
+  c = Object.assign({}, c, { extras: r.extras })
+  r = R.deathSave(c, 1)
+  same([r.outcome, r.fail], ["two", 2])
+  c = Object.assign({}, c, { extras: r.extras })
+  // Damage while down is a failure; a third is death, and no more saves.
+  const hurt = R.afterHp(c, { max: 20, current: 0, temp: 0 }, null, true)
+  same(hurt.table.deathSaves, { success: 1, fail: 3 })
+  assert(R.deathSaves(Object.assign({}, c, { extras: hurt })).dead)
+  assert.strictEqual(R.deathSave(Object.assign({}, c, { extras: hurt }), 15), null)
+  // Healing ends them; setting to 0 without damage doesn't fail one.
+  assert(!("deathSaves" in R.afterHp(c, { max: 20, current: 3, temp: 0 }, null, false).table))
+  assert.strictEqual(R.afterHp({ hp: { max: 20, current: 5 }, extras: {} }, { max: 20, current: 0, temp: 0 }, null, true), null)
+  // A 20: back with 1 hit point.
+  r = R.deathSave(c, 20)
+  same([r.outcome, r.hp.current], ["revived", 1])
+  assert(!("deathSaves" in r.extras.table) && r.extras.keep === 1)
+  same(R.markDeathSave(c, false, -1).table.deathSaves, { success: 1, fail: 1 })
+
+  // Conditions: only the rules' names, case as the rules write them.
+  let e = R.toggleCondition(c, "poisoned")
+  c = Object.assign({}, c, { extras: e })
+  assert.strictEqual(R.toggleCondition(c, "Sleepy"), null)
+  c = Object.assign({}, c, { extras: R.toggleCondition(c, "PRONE") })
+  same(R.conditionsOf(c), ["Poisoned", "Prone"])
+  c = Object.assign({}, c, { extras: R.toggleCondition(c, "Poisoned") })
+  same(c.extras.table.conditions, ["Prone"])
+  assert(/Speed 0/.test(R.conditionText("Grappled", c)) && /grappler/.test(R.conditionText("Grappled", c)))
+  assert(/Ends if the grappler/.test(R.conditionText("Grappled", { rules: "2014" })))
+  c = Object.assign({}, c, { extras: R.setExhaustion(c, 9) })
+  assert.strictEqual(R.exhaustionOf(c), 6)
+  same(R.exhaustionText({ rules: "2014", extras: { table: { exhaustion: 2 } } }), "Disadvantage on ability checks · Speed halved")
+  // A long rest: a level of exhaustion off, the saves over, conditions kept.
+  r = R.rest(c, true)
+  same([r.extras.table.exhaustion, r.exhaustion, "deathSaves" in r.extras.table, r.extras.table.conditions], [5, true, false, ["Prone"]])
+  assert(!R.rest(Object.assign({}, c, { extras: R.setExhaustion(c, 0) }), true).exhaustion)
+  console.log("death saves and conditions ok")
+}

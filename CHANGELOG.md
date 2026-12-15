@@ -32,6 +32,15 @@ A long rest brings every slot back, a short rest a warlock's.
 `omarchy-shell io.github.merzeria.omasheet spells` opens it. The tabs show
 their names only when open, so all five fit.
 
+The Sheet tab keeps death saves and conditions, as the Omasheet app does.
+At 0 hit points it counts successes and failures: *Death save* (`0`) rolls
+a d20 (10 or more succeeds, a 1 is two failures, a 20 brings the character
+back with 1 hit point), damage while down is a failure, healing ends them,
+and a click on a circle marks one by hand. Conditions (Poisoned, Prone,
+Grappled and the rest) show with what each does in the character's rules,
+and *Change* (`k`) switches them on or off, with the level of exhaustion.
+A long rest takes a level of exhaustion away.
+
 The dice tray is D&D's only: the Monster of the Week mode (2d6 + rating,
 and its switch at the top of the Dice tab) is gone. Any roll can still be
 typed or built from the dice.

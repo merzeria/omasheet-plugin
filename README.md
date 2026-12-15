@@ -38,6 +38,10 @@ character tracker that writes XP and level into each character's PDF sheet.
   `c` casts the highlighted one with its lowest slot. Prepared spells are
   marked as the app (or the sheet) has them, and `v` lists only those. Rests
   bring slots back.
+- **Death saves and conditions:** at 0 hit points the Sheet tab counts
+  death saves; `0` rolls one, damage while down is a failure, and healing
+  ends them. Conditions and exhaustion show with what they do; `k` switches
+  them on or off. Shared with the Omasheet app.
 - **Characters:** *Add from PDF* reads name, class, level and XP from a sheet.
   Works with the official fillable 5e sheet and D&D Beyond exports. A sheet whose
   XP says "(Milestone)" makes a milestone character, levelled up with the arrow.

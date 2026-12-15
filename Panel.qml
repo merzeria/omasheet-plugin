@@ -209,12 +209,16 @@ Panel {
     if (!c) return false
     var result = Chars.applyHpInput(input, c.hp)
     if (!result.ok) return false
-    setHp(c, result.hp)
+    // Damage while down is a failed death save.
+    var damage = /^\s*-?\d/.test(String(input))
+    setHp(c, result.hp, Res.afterHp(c, result.hp, null, damage))
     return true
   }
 
   function setHp(c, hp, extras) {
     var changes = { hp: hp }
+    // Back above 0, the death saves are over.
+    extras = hp.current > 0 ? Res.afterHp(c, hp, extras, false) : extras
     if (extras) changes.extras = extras
     save(Chars.replaceCharacter(root.characters, c.id, changes))
     // Several changes in a row go onto the sheet as one write.
@@ -232,6 +236,7 @@ Panel {
     if (!c) return
     var r = Res.rest(c, true)
     if (r.slots) r.back.push(strings.t("spells.slots"))
+    if (r.exhaustion) r.back.push(strings.t("conditions.exhaustionBack"))
     setHp(c, Chars.longRest(c.hp), r.extras)
     setStatus(r.back.length > 0 ? strings.t("status.longRestBack").arg(c.name).arg(r.back.join(", "))
                                 : strings.t("status.longRest").arg(c.name), false)
@@ -556,6 +561,38 @@ Panel {
     }
     castSpell(row.spell, row.spell.level === 0 ? 0 : ways[0].slot)
   }
+
+  // ---- Death saves and conditions.
+
+  // A death save: rolled here, with a d20 in the dice history.
+  function rollDeathSave() {
+    var c = root.selectedCharacter
+    if (!c || !Res.deathSaves(c).down) return
+    if (!rollText("1d20", strings.t("roll.deathSave"))) return
+    var r = Res.deathSave(c, root.lastRoll.total)
+    if (!r) return
+    if (r.hp) setHp(c, r.hp, r.extras)
+    else save(Chars.replaceCharacter(root.characters, c.id, { extras: r.extras }))
+    setStatus(strings.t("deathSave." + r.outcome).arg(Commons.I18n.formatNumber(root.lastRoll.total)), r.outcome === "two" || r.outcome === "failure")
+  }
+
+  function markDeathSave(success, count) {
+    var c = root.selectedCharacter
+    if (c) save(Chars.replaceCharacter(root.characters, c.id, { extras: Res.markDeathSave(c, success, count) }))
+  }
+
+  function toggleCondition(name) {
+    var c = root.selectedCharacter
+    var extras = c ? Res.toggleCondition(c, name) : null
+    if (extras) save(Chars.replaceCharacter(root.characters, c.id, { extras: extras }))
+  }
+
+  function setExhaustion(level) {
+    var c = root.selectedCharacter
+    if (c) save(Chars.replaceCharacter(root.characters, c.id, { extras: Res.setExhaustion(c, level) }))
+  }
+
+  property bool editingConditions: false
 
   function useSlot(level, count) {
     var c = root.selectedCharacter
@@ -1212,6 +1249,8 @@ Panel {
           else if (t === "i" || t === "I") root.rollCheck(strings.t("roll.initiative"), Chars.statsOf(sc) ? Chars.statsOf(sc).initiative || 0 : 0)
           else if (t === "a" || t === "A") root.mode = root.mode === "adv" ? "normal" : "adv"
           else if (t === "s" || t === "S") root.mode = root.mode === "dis" ? "normal" : "dis"
+          else if (t === "0") root.rollDeathSave()
+          else if (t === "k" || t === "K") root.editingConditions = !root.editingConditions
         } else {
           var c = root.selectedCharacter
           if (t === "n" || t === "N") root.pickSheet("")
@@ -2436,6 +2475,187 @@ Panel {
                   fontFamily: root.fontFamily
                   fontSize: Style.font.bodySmall
                   onClicked: if (sheetTab.c) root.shortRest(sheetTab.c.id)
+                }
+              }
+            }
+          }
+
+          // ---- Death saves, at 0 hit points.
+          Item {
+            objectName: "deathSaves"
+            readonly property var saves: sheetTab.c ? Res.deathSaves(sheetTab.c) : { down: false }
+            visible: saves.down
+            width: parent.width
+            height: deathRow.implicitHeight
+
+            Row {
+              id: deathRow
+              anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: Style.space(10)
+              PlainText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: parent.parent.saves.dead ? strings.t("deathSave.dead")
+                    : parent.parent.saves.stable ? strings.t("deathSave.stable") : strings.t("deathSave.title")
+                color: parent.parent.saves.dead ? Commons.Color.urgent : root.fg
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+                font.bold: true
+              }
+              Repeater {
+                model: [true, false]
+                Row {
+                  id: saveGroup
+                  required property var modelData
+                  readonly property int count: saveGroup.modelData ? deathRow.parent.saves.success : deathRow.parent.saves.fail
+                  anchors.verticalCenter: parent.verticalCenter
+                  spacing: Style.space(3)
+                  PlainText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: strings.t(saveGroup.modelData ? "deathSave.successes" : "deathSave.failures")
+                    color: root.dimFg
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                  }
+                  Repeater {
+                    model: 3
+                    Rectangle {
+                      required property int index
+                      readonly property bool marked: index < saveGroup.count
+                      anchors.verticalCenter: parent.verticalCenter
+                      width: Style.space(10)
+                      height: width
+                      radius: width / 2
+                      color: marked ? (saveGroup.modelData ? Style.selectedStateColor(root.fg, Commons.Color.accent) : Commons.Color.urgent)
+                                    : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.15)
+                      MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.markDeathSave(saveGroup.modelData, parent.marked ? -1 : 1)
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            Button {
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              visible: !parent.saves.stable && !parent.saves.dead
+              text: strings.t("deathSave.roll")
+              tooltipText: strings.t("deathSave.tip")
+              bordered: true
+              foreground: root.fg
+              fontFamily: root.fontFamily
+              fontSize: Style.font.bodySmall
+              onClicked: root.rollDeathSave()
+            }
+          }
+
+          // ---- Conditions and exhaustion: the ones on, with what they do;
+          // k shows them all to switch.
+          Column {
+            objectName: "conditions"
+            readonly property var on: sheetTab.c ? Res.conditionsOf(sheetTab.c) : []
+            readonly property int exhaustion: sheetTab.c ? Res.exhaustionOf(sheetTab.c) : 0
+            visible: !!sheetTab.c
+            width: parent.width
+            spacing: Style.space(4)
+
+            Item {
+              width: parent.width
+              height: Math.max(conditionsHeader.implicitHeight, conditionsButton.implicitHeight)
+              PanelSectionHeader {
+                id: conditionsHeader
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: strings.t("conditions.title")
+                foreground: root.fg
+                fontFamily: root.fontFamily
+              }
+              Button {
+                id: conditionsButton
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.editingConditions ? strings.t("conditions.done") : strings.t("conditions.change")
+                bordered: true
+                foreground: root.fg
+                fontFamily: root.fontFamily
+                fontSize: Style.font.caption
+                onClicked: root.editingConditions = !root.editingConditions
+              }
+            }
+            PlainText {
+              visible: parent.on.length === 0 && parent.exhaustion === 0 && !root.editingConditions
+              width: parent.width
+              wrapMode: Text.WordWrap
+              text: strings.t("conditions.none")
+              color: root.dimFg
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+            Repeater {
+              model: root.editingConditions ? [] : parent.on.concat(parent.exhaustion > 0 ? ["@exhaustion"] : [])
+              PlainText {
+                required property var modelData
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: modelData === "@exhaustion"
+                      ? strings.t("conditions.exhaustion").arg(Commons.I18n.formatNumber(parent.exhaustion)) + " — " + Res.exhaustionText(sheetTab.c)
+                      : modelData + " — " + Res.conditionText(modelData, sheetTab.c)
+                color: root.fg
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+              }
+            }
+            // All of them, to switch on or off, and exhaustion's level.
+            Flow {
+              visible: root.editingConditions
+              width: parent.width
+              spacing: Style.space(4)
+              Repeater {
+                model: Res.CONDITIONS
+                Button {
+                  required property var modelData
+                  readonly property bool isOn: parent.parent.on.indexOf(modelData.name) >= 0
+                  text: modelData.name
+                  tooltipText: Res.conditionText(modelData.name, sheetTab.c)
+                  bordered: true
+                  active: isOn
+                  foreground: root.fg
+                  fontFamily: root.fontFamily
+                  fontSize: Style.font.caption
+                  onClicked: root.toggleCondition(modelData.name)
+                }
+              }
+              Row {
+                spacing: Style.space(4)
+                PlainText {
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: strings.t("conditions.exhaustion").arg(Commons.I18n.formatNumber(parent.parent.parent.exhaustion))
+                  color: root.fg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                }
+                Button {
+                  text: "−"
+                  bordered: true
+                  enabled: parent.parent.parent.exhaustion > 0
+                  opacity: enabled ? 1 : 0.4
+                  foreground: root.fg
+                  fontFamily: root.fontFamily
+                  fontSize: Style.font.caption
+                  onClicked: root.setExhaustion(parent.parent.parent.exhaustion - 1)
+                }
+                Button {
+                  text: "+"
+                  bordered: true
+                  enabled: parent.parent.parent.exhaustion < 6
+                  opacity: enabled ? 1 : 0.4
+                  foreground: root.fg
+                  fontFamily: root.fontFamily
+                  fontSize: Style.font.caption
+                  onClicked: root.setExhaustion(parent.parent.parent.exhaustion + 1)
                 }
               }
             }

@@ -38,6 +38,23 @@ var RULES = [
   {"name": "Grit", "rules": "both", "recharge": "short", "subclass": "Gunslinger", "ability": "wis"},
   {"name": "Superiority Dice", "rules": "both", "recharge": "short", "subclass": "Battle Master", "uses": [[3, 4], [7, 5], [15, 6]]}
 ]
+var CONDITIONS = [
+  {"name": "Blinded", "text": "Can't see; fails any check that needs sight. Attacks against it have advantage; its attacks have disadvantage."},
+  {"name": "Charmed", "text": "Can't attack the charmer or target it with harmful abilities or spells. The charmer has advantage on social checks against it."},
+  {"name": "Deafened", "text": "Can't hear; fails any check that needs hearing."},
+  {"name": "Frightened", "text": "Disadvantage on ability checks and attacks while the source of its fear is in sight. Can't willingly move closer to it."},
+  {"name": "Grappled", "text": "Speed 0, with no bonus to speed. Ends if the grappler is incapacitated or it's moved out of reach.", "text2024": "Speed 0. Disadvantage on attacks against anyone but the grappler. The grappler can drag or carry it, at extra movement cost."},
+  {"name": "Incapacitated", "text": "Can't take actions or reactions.", "text2024": "Can't take actions, bonus actions or reactions; concentration breaks; can't speak. Disadvantage on Initiative."},
+  {"name": "Invisible", "text": "Can't be seen without magic or a special sense; heavily obscured for hiding. Attacks against it have disadvantage; its attacks have advantage.", "text2024": "Advantage on Initiative. Unaffected by effects that need sight of it. Attacks against it have disadvantage; its attacks have advantage, unless the other can see it."},
+  {"name": "Paralyzed", "text": "Incapacitated; can't move or speak. Fails Strength and Dexterity saves. Attacks against it have advantage, and a hit from within 5 feet is a critical hit."},
+  {"name": "Petrified", "text": "Turned to stone: incapacitated, can't move or speak, unaware. Attacks against it have advantage; fails Strength and Dexterity saves; resistance to all damage; immune to poison and disease (they're suspended)."},
+  {"name": "Poisoned", "text": "Disadvantage on attack rolls and ability checks."},
+  {"name": "Prone", "text": "Can only crawl, or spend half its speed to stand. Disadvantage on its attacks. Attacks against it have advantage within 5 feet, disadvantage from farther."},
+  {"name": "Restrained", "text": "Speed 0. Attacks against it have advantage; its attacks have disadvantage. Disadvantage on Dexterity saves."},
+  {"name": "Stunned", "text": "Incapacitated; can't move; can speak only falteringly. Fails Strength and Dexterity saves. Attacks against it have advantage."},
+  {"name": "Unconscious", "text": "Incapacitated; can't move or speak; unaware; drops what it holds and falls prone. Fails Strength and Dexterity saves. Attacks against it have advantage, and a hit from within 5 feet is a critical hit."}
+]
+var EXHAUSTION = {"2014": ["Disadvantage on ability checks", "Speed halved", "Disadvantage on attack rolls and saving throws", "Hit point maximum halved", "Speed reduced to 0", "Death"], "2024": "Each level: −2 to every d20 test (attacks, checks, saves) and −5 feet of speed. At level 6, death. A long rest removes one level."}
 // END rules
 
 var CLASS_WORDS = ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger",
@@ -178,13 +195,21 @@ function use(c, name, count) {
 // What a rest brings back: {extras, back: [names]}. A long rest also brings
 // back hit dice: all in the 2024 rules, half (at least one) in the 2014 ones.
 function rest(c, isLong) {
-  var all = list(c), back = [], slots = false
+  var all = list(c), back = [], slots = false, exhausted = false
   var extras = withTable(c, function(t) {
     // Spell slots: all on a long rest, a warlock's pact slots on a short one too.
     var slotsUsed = t.slotsUsed && typeof t.slotsUsed === "object" && Object.keys(t.slotsUsed).length > 0
     if ((isLong && slotsUsed) || Number(t.pactUsed) > 0) slots = true
     if (isLong) delete t.slotsUsed
     delete t.pactUsed
+    // A long rest: the saves are over, and a level of exhaustion goes.
+    if (isLong) {
+      delete t.deathSaves
+      var tired = Math.max(0, Math.min(6, Math.floor(Number(t.exhaustion) || 0)))
+      if (tired > 0) exhausted = true
+      if (tired > 1) t.exhaustion = tired - 1
+      else delete t.exhaustion
+    }
     for (var i = 0; i < all.length; i++) {
       var r = all[i]
       if (r.used <= 0) continue
@@ -201,7 +226,7 @@ function rest(c, isLong) {
       else delete t.hitDiceUsed
     }
   })
-  return { extras: extras, back: back, slots: slots }
+  return { extras: extras, back: back, slots: slots, exhaustion: exhausted }
 }
 
 // ---- Spell slots, as the app keeps them in extras.table:
@@ -280,6 +305,117 @@ function useSlot(c, sheetSlots, level, count) {
     else delete used[String(level)]
     if (Object.keys(used).length > 0) t.slotsUsed = used
     else delete t.slotsUsed
+  })
+}
+
+// ---- Death saves, conditions and exhaustion, as the app keeps them in
+// extras.table:
+//   deathSaves  {"success": 1, "fail": 2}   (only while at 0 hit points)
+//   conditions  ["Poisoned", "Prone"]
+//   exhaustion  2
+
+function deathSaves(c) {
+  var s = tableOf(c).deathSaves
+  s = s && typeof s === "object" ? s : {}
+  var success = Math.max(0, Math.min(3, Math.floor(Number(s.success) || 0)))
+  var fail = Math.max(0, Math.min(3, Math.floor(Number(s.fail) || 0)))
+  var hp = c && c.hp ? c.hp : {}
+  return { down: hp.max > 0 && hp.current === 0, success: success, fail: fail, stable: success >= 3, dead: fail >= 3 }
+}
+
+// A death save with this d20: {extras, outcome, hp} (hp only on a 20, which
+// brings the character back with 1), or null when they aren't making them.
+function deathSave(c, d20) {
+  var now = deathSaves(c)
+  if (!now.down || now.stable || now.dead) return null
+  var outcome, success = now.success, fail = now.fail
+  if (d20 >= 20) outcome = "revived"
+  else if (d20 <= 1) { outcome = "two"; fail = Math.min(3, fail + 2) }
+  else if (d20 >= 10) { outcome = "success"; success++ }
+  else { outcome = "failure"; fail++ }
+  var extras = withTable(c, function(t) {
+    if (outcome === "revived") delete t.deathSaves
+    else t.deathSaves = { success: success, fail: fail }
+  })
+  return { extras: extras, outcome: outcome, success: success, fail: fail,
+           hp: outcome === "revived" ? { max: c.hp.max, current: 1, temp: c.hp.temp || 0 } : null }
+}
+
+// One more success or failure by hand, or one taken back (count -1).
+function markDeathSave(c, success, count) {
+  var now = deathSaves(c)
+  return withTable(c, function(t) {
+    var s = Math.max(0, Math.min(3, now.success + (success ? count : 0)))
+    var f = Math.max(0, Math.min(3, now.fail + (success ? 0 : count)))
+    if (s === 0 && f === 0) delete t.deathSaves
+    else t.deathSaves = { success: s, fail: f }
+  })
+}
+
+// What a change of hit points does to the saves: above 0 they end; damage
+// taken while already at 0 is a failure. `extras` are the ones about to be
+// saved (a rest's), or the character's own.
+function afterHp(c, hp, extras, damage) {
+  var base = { extras: extras || (c && c.extras) || {}, hp: c && c.hp }
+  if (hp.current > 0) {
+    if (!tableOf(base).deathSaves) return extras || null
+    return withTable(base, function(t) { delete t.deathSaves })
+  }
+  var before = c && c.hp ? c.hp.current : 0
+  if (damage && before === 0 && hp.max > 0) {
+    var fail = Math.min(3, deathSaves(base).fail + 1)
+    return withTable(base, function(t) { t.deathSaves = { success: deathSaves(base).success, fail: fail } })
+  }
+  return extras || null
+}
+
+function conditionsOf(c) {
+  var list = Array.isArray(tableOf(c).conditions) ? tableOf(c).conditions : []
+  var out = []
+  for (var i = 0; i < list.length && i < 20; i++) {
+    var known = conditionRule(list[i])
+    if (known && out.indexOf(known.name) < 0) out.push(known.name)
+  }
+  return out
+}
+
+function conditionRule(name) {
+  for (var i = 0; i < CONDITIONS.length; i++) if (same(CONDITIONS[i].name, name)) return CONDITIONS[i]
+  return null
+}
+
+function conditionText(name, c) {
+  var r = conditionRule(name)
+  if (!r) return ""
+  return rulesOf(c) === "2024" && r.text2024 ? r.text2024 : r.text
+}
+
+function exhaustionOf(c) { return Math.max(0, Math.min(6, Math.floor(Number(tableOf(c).exhaustion) || 0))) }
+
+function exhaustionText(c) {
+  var level = exhaustionOf(c)
+  if (rulesOf(c) === "2024") return EXHAUSTION["2024"]
+  return EXHAUSTION["2014"].slice(0, level).join(" · ")
+}
+
+function toggleCondition(c, name) {
+  var known = conditionRule(name)
+  if (!known) return null
+  var on = conditionsOf(c)
+  var i = on.indexOf(known.name)
+  if (i >= 0) on.splice(i, 1)
+  else on.push(known.name)
+  return withTable(c, function(t) {
+    if (on.length > 0) t.conditions = on
+    else delete t.conditions
+  })
+}
+
+function setExhaustion(c, level) {
+  var n = Math.max(0, Math.min(6, Math.floor(Number(level) || 0)))
+  return withTable(c, function(t) {
+    if (n > 0) t.exhaustion = n
+    else delete t.exhaustion
   })
 }
 
