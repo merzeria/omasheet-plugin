@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+Writing a sheet is safer. If another program saved the sheet after Omasheet
+read it, nothing is written and the panel says so, rather than the other
+program's changes being lost. The `.bak` copy is now made from the file as
+it was read, and a symlink with that name is replaced rather than written
+through.
+
 ## 1.1.0
 
 Characters now live in `~/Documents/Omasheet`, where they are easy to find,

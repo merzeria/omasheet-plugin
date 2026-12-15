@@ -646,6 +646,7 @@ Panel {
     case "no-matching-fields": return strings.t("status.noFields")
     case "unreadable": return strings.t("status.unreadable")
     case "write-failed": return strings.t("status.writeFailed")
+    case "changed": return strings.t("status.changed")
     default: return strings.t("status.failed")
     }
   }

@@ -62,6 +62,7 @@
   "status.noForm": "That PDF has no fillable fields",
   "status.noFields": "No XP or class & level field on that sheet",
   "status.unreadable": "Couldn't read that PDF",
+  "status.changed": "The sheet changed in another program, so nothing was written. Try again",
   "status.writeFailed": "Couldn't write the sheet",
   "status.failed": "Something went wrong with the sheet",
   "notify.levelUp": "Level up!",
