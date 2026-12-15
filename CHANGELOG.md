@@ -19,6 +19,19 @@ opens it. Features added in the Omasheet app come after the sheet's, under
 "The character's own", and those hidden there are left out here too. A
 character without a sheet shows what the app's character builder gave it.
 
+A Spells tab lists the character's spells by level, read from their sheet
+(a D&D Beyond export's spell pages) or, for a character made in the Omasheet
+app, its builder's, with any added in the app after them. On top is a box for
+each spell slot (a warlock's pact slots too); click one to use it or give it
+back. Open a spell to read what it does, looked up on the wiki for the
+character's rules (and kept, shared with the app), and to cast it: a button
+for each slot level it can use, the pact slot, or *Ritual* for a ritual. `c`
+casts the highlighted spell with its lowest slot. Spells the app marks
+prepared (or the sheet's P, until then) show as such; `v` lists only those.
+A long rest brings every slot back, a short rest a warlock's.
+`omarchy-shell io.github.merzeria.omasheet spells` opens it. The tabs show
+their names only when open, so all five fit.
+
 The dice tray is D&D's only: the Monster of the Week mode (2d6 + rating,
 and its switch at the top of the Dice tab) is gone. Any roll can still be
 typed or built from the dice.

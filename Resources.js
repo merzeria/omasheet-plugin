@@ -178,8 +178,13 @@ function use(c, name, count) {
 // What a rest brings back: {extras, back: [names]}. A long rest also brings
 // back hit dice: all in the 2024 rules, half (at least one) in the 2014 ones.
 function rest(c, isLong) {
-  var all = list(c), back = []
+  var all = list(c), back = [], slots = false
   var extras = withTable(c, function(t) {
+    // Spell slots: all on a long rest, a warlock's pact slots on a short one too.
+    var slotsUsed = t.slotsUsed && typeof t.slotsUsed === "object" && Object.keys(t.slotsUsed).length > 0
+    if ((isLong && slotsUsed) || Number(t.pactUsed) > 0) slots = true
+    if (isLong) delete t.slotsUsed
+    delete t.pactUsed
     for (var i = 0; i < all.length; i++) {
       var r = all[i]
       if (r.used <= 0) continue
@@ -196,7 +201,86 @@ function rest(c, isLong) {
       else delete t.hitDiceUsed
     }
   })
-  return { extras: extras, back: back }
+  return { extras: extras, back: back, slots: slots }
+}
+
+// ---- Spell slots, as the app keeps them in extras.table:
+//   slotsUsed  {"1": 2, "3": 1}
+//   pactUsed   1   (a warlock's Pact Magic, back on a short rest)
+
+// The slots a full caster has at each level, 1st to 9th; half and third
+// casters use the row for their level divided, rounded up. The same table
+// as the app's spells.cpp.
+var FULL_CASTER = [
+  [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1],
+  [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1],
+  [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]
+]
+
+function casterLevel(c) {
+  var cls = classKey(c && c.className), level = levelOf(c)
+  var sub = c && c.subclass && c.subclass.name ? String(c.subclass.name) : ""
+  if (["bard", "cleric", "druid", "sorcerer", "wizard"].indexOf(cls) >= 0) return level
+  if (cls === "artificer") return Math.ceil(level / 2)
+  if (cls === "paladin" || cls === "ranger") return rulesOf(c) !== "2024" && level < 2 ? 0 : Math.ceil(level / 2)
+  if ((cls === "fighter" || cls === "rogue") && /eldritch knight|arcane trickster/i.test(sub) && level >= 3)
+    return Math.ceil(level / 3)
+  return 0
+}
+
+function preparesSpells(c) {
+  return ["cleric", "druid", "wizard", "paladin", "artificer"].indexOf(classKey(c && c.className)) >= 0
+}
+
+// {slots: [{level, max, used, left}], pact: {...} or null}. A sheet's own
+// slot counts (D&D Beyond writes "4 Slots OOOO"), when it has them, win: they
+// count a multiclass character's right.
+function spellSlots(c, sheetSlots) {
+  var table = tableOf(c)
+  var used = table.slotsUsed && typeof table.slotsUsed === "object" && !Array.isArray(table.slotsUsed) ? table.slotsUsed : {}
+  var row = casterLevel(c)
+  var maxes = row > 0 ? FULL_CASTER[Math.min(20, row) - 1] : []
+  if (Array.isArray(sheetSlots) && sheetSlots.some(function(n) { return n > 0 })) maxes = sheetSlots
+  var slots = []
+  for (var i = 0; i < 9 && i < maxes.length; i++) {
+    var max = Math.max(0, Math.min(9, Math.floor(Number(maxes[i]) || 0)))
+    if (max <= 0) continue
+    var spent = Math.max(0, Math.min(max, Math.floor(Number(used[String(i + 1)]) || 0)))
+    slots.push({ level: i + 1, max: max, used: spent, left: max - spent })
+  }
+  var pact = null
+  if (classKey(c && c.className) === "warlock") {
+    var level = levelOf(c)
+    var pmax = level >= 17 ? 4 : level >= 11 ? 3 : level >= 2 ? 2 : 1
+    var pspent = Math.max(0, Math.min(pmax, Math.floor(Number(table.pactUsed) || 0)))
+    pact = { level: Math.min(5, Math.ceil(level / 2)), max: pmax, used: pspent, left: pmax - pspent }
+  }
+  return { slots: slots, pact: pact }
+}
+
+// Uses a slot of a level (-1: a pact slot), or with a negative count gives
+// one back: the new extras, or null when there's none to use.
+function useSlot(c, sheetSlots, level, count) {
+  var have = spellSlots(c, sheetSlots)
+  var s = null
+  if (level < 0) s = have.pact
+  else for (var i = 0; i < have.slots.length; i++) if (have.slots[i].level === level) s = have.slots[i]
+  if (!s) return null
+  var now = Math.max(0, Math.min(s.max, s.used + (count === undefined ? 1 : count)))
+  if (now === s.used) return null
+  return withTable(c, function(t) {
+    if (level < 0) {
+      if (now > 0) t.pactUsed = now
+      else delete t.pactUsed
+      return
+    }
+    var used = t.slotsUsed && typeof t.slotsUsed === "object" && !Array.isArray(t.slotsUsed) ? t.slotsUsed : {}
+    if (now > 0) used[String(level)] = now
+    else delete used[String(level)]
+    if (Object.keys(used).length > 0) t.slotsUsed = used
+    else delete t.slotsUsed
+  })
 }
 
 // Spends one hit die: {extras, notation} to roll and heal by, or null.

@@ -231,6 +231,7 @@ Panel {
     var c = characterById(id)
     if (!c) return
     var r = Res.rest(c, true)
+    if (r.slots) r.back.push(strings.t("spells.slots"))
     setHp(c, Chars.longRest(c.hp), r.extras)
     setStatus(r.back.length > 0 ? strings.t("status.longRestBack").arg(c.name).arg(r.back.join(", "))
                                 : strings.t("status.longRest").arg(c.name), false)
@@ -240,6 +241,7 @@ Panel {
     var c = characterById(id)
     if (!c) return
     var r = Res.rest(c, false)
+    if (r.slots) r.back.push(strings.t("spells.slots"))
     save(Chars.replaceCharacter(root.characters, c.id, { extras: r.extras }))
     setStatus(r.back.length > 0 ? strings.t("status.shortRestBack").arg(c.name).arg(r.back.join(", "))
                                 : strings.t("status.shortRest").arg(c.name), false)
@@ -332,11 +334,16 @@ Panel {
     setTraits(c.id, { loading: true })
     queueJob({ kind: "traits", id: c.id })
   }
-  onTabChanged: if (tab === "features") loadTraits()
+  onTabChanged: {
+    if (tab === "features") loadTraits()
+    if (tab === "spells") loadSpellbook()
+  }
   onSelectedCharacterChanged: {
     root.featureIndex = 0
+    root.spellIndex = 0
     settleFeatureIndex()
     if (tab === "features") loadTraits()
+    if (tab === "spells") loadSpellbook()
   }
   onTraitsChanged: settleFeatureIndex()
 
@@ -393,6 +400,168 @@ Panel {
     if (next[key]) delete next[key]
     else next[key] = true
     root.openFeatures = next
+  }
+
+  // ---- The Spells tab: the sheet's spells by level (or the builder's, and
+  // those added in the app), the slots to cast them with, and what each does,
+  // looked up on the wiki when it's opened. Preparing them is the app's.
+
+  // id → { pdf, book, loading, failed }
+  property var spellbooks: ({})
+  // spellKey → what its wiki page says, or { missing: true }; shared with
+  // the app through the helper's cache.
+  property var spellTexts: ({})
+  property var spellLookups: ({})
+  property var openSpells: ({})
+  property int spellIndex: 0
+  property bool onlyPrepared: false
+
+  function setSpellbook(id, entry) {
+    var next = {}
+    for (var k in root.spellbooks) next[k] = root.spellbooks[k]
+    var old = next[id] || {}
+    for (var key in entry) old[key] = entry[key]
+    next[id] = old
+    root.spellbooks = next
+  }
+
+  function loadSpellbook() {
+    var c = root.selectedCharacter
+    if (!c || c.pdf === "") return
+    var entry = root.spellbooks[c.id]
+    if (!entry || entry.pdf !== c.pdf) setSpellbook(c.id, { pdf: c.pdf, book: null, failed: false })
+    setSpellbook(c.id, { loading: true })
+    queueJob({ kind: "spellbook", id: c.id })
+  }
+
+  function loadSpellText(spell) {
+    var c = root.selectedCharacter
+    var key = Chars.spellKey(spell.name)
+    if (!c || key === "" || root.spellTexts[key] || root.spellLookups[key]) return
+    var next = Object.assign({}, root.spellLookups)
+    next[key] = true
+    root.spellLookups = next
+    queueJob({ kind: "spell", id: c.id, spell: String(spell.name).slice(0, 80), key: key, rules: Chars.rulesOf(c) })
+  }
+
+  function setSpellText(key, value) {
+    var next = Object.assign({}, root.spellTexts)
+    next[key] = value
+    root.spellTexts = next
+    var pending = Object.assign({}, root.spellLookups)
+    delete pending[key]
+    root.spellLookups = pending
+  }
+
+  readonly property var currentBook: {
+    var c = root.selectedCharacter
+    var entry = c ? root.spellbooks[c.id] : null
+    return entry && c && entry.pdf === c.pdf ? entry.book : null
+  }
+  readonly property var currentSpells: Chars.spellsOf(root.selectedCharacter, root.currentBook, root.spellTexts)
+  readonly property var currentSlots: root.selectedCharacter
+      ? Res.spellSlots(root.selectedCharacter, root.currentBook ? root.currentBook.slots : null) : { slots: [], pact: null }
+  readonly property bool currentPrepares: !!root.selectedCharacter && Res.preparesSpells(root.selectedCharacter)
+  readonly property var currentPrepared: Chars.preparedNames(root.selectedCharacter, root.currentSpells)
+
+  function spellReady(s) {
+    return !root.currentPrepares || s.level === 0 || Chars.alwaysPrepared(s) || root.currentPrepared.indexOf(s.name.toLowerCase()) >= 0
+  }
+
+  // Titles for each level, and the spells under them.
+  function spellRows() {
+    var out = []
+    var spells = root.currentSpells.filter(function(s) { return !root.onlyPrepared || root.spellReady(s) })
+    var levels = []
+    for (var i = 0; i < spells.length; i++) if (levels.indexOf(spells[i].level) < 0) levels.push(spells[i].level)
+    levels.sort(function(a, b) { return (a < 0 ? 99 : a) - (b < 0 ? 99 : b) })
+    for (var l = 0; l < levels.length; l++) {
+      var level = levels[l]
+      out.push({ kind: "section", title: level === 0 ? strings.t("spells.cantrips") : level > 0
+                 ? strings.t("spells.level").arg(Commons.I18n.formatNumber(level)) : strings.t("spells.levelUnknown") })
+      for (var j = 0; j < spells.length; j++)
+        if (spells[j].level === level) out.push({ kind: "spell", key: level + "/" + spells[j].name + "/" + j, spell: spells[j] })
+    }
+    return out
+  }
+  readonly property var currentSpellRows: tab === "spells" ? spellRows() : []
+
+  onCurrentSpellRowsChanged: {
+    var rows = root.currentSpellRows
+    if (rows.length === 0) return
+    root.spellIndex = Math.min(root.spellIndex, rows.length - 1)
+    if (rows[root.spellIndex].kind !== "spell") moveSpell(1)
+  }
+  // Spells known only by name: their level is on their wiki page.
+  onCurrentSpellsChanged: {
+    if (root.tab !== "spells") return
+    for (var i = 0; i < root.currentSpells.length; i++)
+      if (root.currentSpells[i].level < 0) loadSpellText(root.currentSpells[i])
+  }
+  onSpellIndexChanged: root.spellRevealRequested()
+
+  function moveSpell(dy) {
+    var rows = root.currentSpellRows
+    var i = root.spellIndex
+    do { i += dy } while (i >= 0 && i < rows.length && rows[i].kind !== "spell")
+    if (i >= 0 && i < rows.length) root.spellIndex = i
+  }
+
+  function toggleSpell(row) {
+    var next = Object.assign({}, root.openSpells)
+    if (next[row.key]) delete next[row.key]
+    else {
+      next[row.key] = true
+      loadSpellText(row.spell)
+    }
+    root.openSpells = next
+    Qt.callLater(root.spellRevealRequested)
+  }
+  signal spellRevealRequested()
+
+  // The ways a spell can be cast now: slots of its level or higher with
+  // some left, the pact slot, and as a ritual without one.
+  function castWays(s) {
+    var ways = []
+    if (!s || s.level <= 0) return ways
+    var have = root.currentSlots
+    for (var i = 0; i < have.slots.length; i++)
+      if (have.slots[i].level >= s.level && have.slots[i].left > 0) ways.push({ slot: have.slots[i].level, left: have.slots[i].left })
+    if (have.pact && have.pact.level >= s.level && have.pact.left > 0) ways.push({ slot: -1, level: have.pact.level, left: have.pact.left })
+    if (Chars.isRitual(s)) ways.push({ slot: 0 })
+    return ways
+  }
+
+  function castSpell(s, slot) {
+    var c = root.selectedCharacter
+    if (!c || !s) return
+    var name = String(s.name).replace(/\s*\[[^\]]*\]\s*$/, "")
+    if (s.level === 0) { setStatus(strings.t("spells.cantripCast").arg(name), false); return }
+    if (slot === 0) { setStatus(strings.t("spells.ritualCast").arg(name), false); return }
+    var extras = Res.useSlot(c, root.currentBook ? root.currentBook.slots : null, slot, 1)
+    if (!extras) { setStatus(strings.t("spells.noSlot").arg(Commons.I18n.formatNumber(s.level)), true); return }
+    save(Chars.replaceCharacter(root.characters, c.id, { extras: extras }))
+    setStatus(slot < 0 ? strings.t("spells.pactCast").arg(name)
+                       : strings.t("spells.slotCast").arg(name).arg(Commons.I18n.formatNumber(slot)), false)
+  }
+
+  // c: casts the highlighted spell with the lowest slot it can use.
+  function castHighlighted() {
+    var row = root.currentSpellRows[root.spellIndex]
+    if (!row || row.kind !== "spell") return
+    var ways = castWays(row.spell)
+    if (row.spell.level > 0 && ways.length === 0) {
+      setStatus(strings.t("spells.noSlot").arg(Commons.I18n.formatNumber(row.spell.level)), true)
+      return
+    }
+    castSpell(row.spell, row.spell.level === 0 ? 0 : ways[0].slot)
+  }
+
+  function useSlot(level, count) {
+    var c = root.selectedCharacter
+    if (!c) return
+    var extras = Res.useSlot(c, root.currentBook ? root.currentBook.slots : null, level, count)
+    if (extras) save(Chars.replaceCharacter(root.characters, c.id, { extras: extras }))
   }
 
   // The bar shows the last total for a moment after a roll, then goes back
@@ -741,6 +910,10 @@ Panel {
       root.currentJob = job
       setStatus(strings.t("status.reading"), false)
       sheetProc.command = root.pythonCmd.concat([root.helperPath, "read", job.pdf])
+    } else if (job.kind === "spell") {
+      // What a spell does, from the wiki: a character without a sheet too.
+      root.currentJob = job
+      sheetProc.command = root.pythonCmd.concat([root.helperPath, "spell", job.spell, "--rules", job.rules])
     } else {
       var c = characterById(job.id)
       if (!c || c.pdf === "") { Qt.callLater(runNextJob); return }
@@ -752,6 +925,9 @@ Panel {
       } else if (job.kind === "traits") {
         job.pdf = c.pdf
         sheetProc.command = root.pythonCmd.concat([root.helperPath, "traits", c.pdf])
+      } else if (job.kind === "spellbook") {
+        job.pdf = c.pdf
+        sheetProc.command = root.pythonCmd.concat([root.helperPath, "spellbook", c.pdf])
       } else if (job.kind === "plan") {
         setStatus(strings.t("status.planning").arg(c.className || c.name), false)
         sheetProc.command = root.pythonCmd.concat([root.helperPath, "plan", c.pdf,
@@ -807,6 +983,18 @@ Panel {
     try { result = JSON.parse(String(output || "").trim().split("\n").pop()) } catch (e) { result = null }
 
     if (!job) return
+    if (job.kind === "spellbook") {
+      var read = !!result && result.ok === true
+      setSpellbook(job.id, read ? { pdf: job.pdf, book: Chars.normalizeSpellbook(result), loading: false, failed: false }
+                                : { loading: false, failed: true })
+      Qt.callLater(runNextJob)
+      return
+    }
+    if (job.kind === "spell") {
+      setSpellText(job.key, result && result.ok === true && result.spell ? Chars.normalizeSpellText(result.spell) : { missing: true })
+      Qt.callLater(runNextJob)
+      return
+    }
     if (job.kind === "traits") {
       var ok = !!result && result.ok === true && Array.isArray(result.sections)
       setTraits(job.id, ok ? { pdf: job.pdf, sections: Chars.normalizeTraits(result.sections), loading: false, failed: false }
@@ -962,14 +1150,19 @@ Panel {
       blocked: root.editingXpId !== "" || root.addingManual || typedField.activeFocus || partyField.activeFocus || hpField.activeFocus
 
       onMoveRequested: function(dx, dy) {
-        var order = ["dice", "characters", "sheet", "features"]
+        var order = ["dice", "characters", "sheet", "features", "spells"]
         if (dx !== 0) root.tab = order[Math.max(0, Math.min(order.length - 1, order.indexOf(root.tab) + (dx > 0 ? 1 : -1)))]
         else if (root.tab === "features") root.moveFeature(dy)
+        else if (root.tab === "spells") root.moveSpell(dy)
         else if (root.tab !== "dice") root.moveSelection(dy)
       }
       onActivateRequested: {
         if (root.tab === "dice") root.rollPool()
         else if (root.tab === "sheet") hpField.forceActiveFocus()
+        else if (root.tab === "spells") {
+          var spellRow = root.currentSpellRows[root.spellIndex]
+          if (spellRow && spellRow.kind === "spell") root.toggleSpell(spellRow)
+        }
         else if (root.tab === "features") {
           var row = root.featureRows(root.selectedCharacter)[root.featureIndex]
           if (row && row.kind === "feature") {
@@ -993,6 +1186,14 @@ Panel {
           else if (t === "x" || t === "X") root.clearPool()
           else if (t === "/") typedField.forceActiveFocus()
           else if (t === "z" || t === "Z") root.rollScores()
+        } else if (root.tab === "spells") {
+          var spc = root.selectedCharacter
+          if (!spc) return
+          if (t === "c" || t === "C") root.castHighlighted()
+          else if (t === "v" || t === "V") { if (root.currentPrepares) root.onlyPrepared = !root.onlyPrepared }
+          else if (t === "e" || t === "E") root.openInApp(spc.id)
+          else if (t === "[") root.stepCharacter(-1)
+          else if (t === "]") root.stepCharacter(1)
         } else if (root.tab === "features") {
           var fc = root.selectedCharacter
           if (!fc) return
@@ -1048,12 +1249,17 @@ Panel {
             fontFamily: root.fontFamily
             focusable: false
             value: root.tab
+            // Five tabs don't fit with every name: the open one says its
+            // name, the others show it as a tooltip.
             options: [
               { value: "dice", label: strings.t("tab.dice"), icon: "󱅕" },
               { value: "characters", label: strings.t("tab.characters"), icon: "󰡉" },
               { value: "sheet", label: strings.t("tab.sheet"), icon: "󰈙" },
-              { value: "features", label: strings.t("tab.features"), icon: "\u{F0EBE}" }
-            ]
+              { value: "features", label: strings.t("tab.features"), icon: "\u{F0EBE}" },
+              { value: "spells", label: strings.t("tab.spells"), icon: "\u{F1844}" }
+            ].map(function(o) {
+              return root.tab === o.value ? o : { value: o.value, label: "", icon: o.icon, tooltip: o.label }
+            })
             onChanged: function(v) { root.tab = v }
           }
 
@@ -2826,6 +3032,333 @@ Panel {
             topPadding: Style.space(8)
             wrapMode: Text.WordWrap
             text: strings.t("features.keys")
+            color: Qt.darker(root.fg, 2)
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+        }
+
+        Column {
+          id: spellsTab
+          objectName: "spellsTab"
+          visible: root.tab === "spells"
+          width: parent.width
+          spacing: Style.space(4)
+
+          readonly property var c: root.selectedCharacter
+          readonly property var entry: c ? root.spellbooks[c.id] : null
+          readonly property var rows: root.currentSpellRows
+          readonly property var slotGroups: root.currentSlots.slots.concat(root.currentSlots.pact ? [Object.assign({ pact: true }, root.currentSlots.pact)] : [])
+
+          Connections {
+            target: root
+            function onSpellRevealRequested() {
+              var item = spellRepeater.itemAt(root.spellIndex)
+              if (!item || !item.visible) return
+              item.forceLayout()
+              spellsTab.forceLayout()
+              mainColumn.forceLayout()
+              var top = item.mapToItem(mainColumn, 0, 0).y
+              var bottom = top + Math.min(item.height, scroller.height)
+              if (top < scroller.contentY) scroller.contentY = Math.max(0, top - Style.space(8))
+              else if (bottom > scroller.contentY + scroller.height)
+                scroller.contentY = Math.min(scroller.contentHeight - scroller.height, bottom - scroller.height + Style.space(8))
+            }
+          }
+
+          // ---- Who, and how they cast.
+          Row {
+            visible: !!spellsTab.c
+            spacing: Style.space(2)
+            bottomPadding: Style.space(4)
+
+            PanelActionButton {
+              anchors.verticalCenter: parent.verticalCenter
+              visible: root.characters.length > 1
+              iconText: Commons.I18n.rightToLeft ? "󰅂" : "󰅁"
+              tooltipText: strings.t("sheet.previous")
+              foreground: root.fg
+              fontFamily: root.fontFamily
+              onClicked: root.stepCharacter(-1)
+            }
+            Column {
+              anchors.verticalCenter: parent.verticalCenter
+              PlainText {
+                text: spellsTab.c ? spellsTab.c.name : ""
+                color: root.fg
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.title
+                font.bold: true
+              }
+              PlainText {
+                text: {
+                  var c = spellsTab.c
+                  if (!c) return ""
+                  var line = (c.className || strings.t("chars.noClass")) + " · " + strings.t("chars.level").arg(Commons.I18n.formatNumber(Chars.levelOf(c)))
+                  var cast = root.currentBook && root.currentBook.casting.length > 0 ? root.currentBook.casting[0] : null
+                  var stats = cast ? null : Chars.statsOf(c)
+                  if (cast && cast.dc) line += " · " + strings.t("spells.casting").arg(cast.dc).arg(cast.attack)
+                  else if (stats && typeof stats.spellDc === "number")
+                    line += " · " + strings.t("spells.casting").arg(stats.spellDc).arg((stats.spellAtk >= 0 ? "+" : "") + stats.spellAtk)
+                  return line
+                }
+                color: root.dimFg
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+              }
+            }
+            PanelActionButton {
+              anchors.verticalCenter: parent.verticalCenter
+              visible: root.characters.length > 1
+              iconText: Commons.I18n.rightToLeft ? "󰅁" : "󰅂"
+              tooltipText: strings.t("sheet.next")
+              foreground: root.fg
+              fontFamily: root.fontFamily
+              onClicked: root.stepCharacter(1)
+            }
+          }
+
+          // ---- The slots: a box for each, filled while it's there to use.
+          Flow {
+            visible: spellsTab.slotGroups.length > 0
+            width: parent.width
+            spacing: Style.space(14)
+            bottomPadding: Style.space(4)
+
+            Repeater {
+              model: spellsTab.slotGroups
+              Row {
+                id: slotGroup
+                required property var modelData
+                spacing: Style.space(4)
+                PlainText {
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: slotGroup.modelData.pact ? strings.t("spells.pact").arg(Commons.I18n.formatNumber(slotGroup.modelData.level))
+                                                 : strings.t("spells.level").arg(Commons.I18n.formatNumber(slotGroup.modelData.level))
+                  color: root.dimFg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                }
+                Repeater {
+                  model: slotGroup.modelData.max
+                  Rectangle {
+                    required property int index
+                    readonly property bool there: index < slotGroup.modelData.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Style.space(11)
+                    height: width
+                    radius: Math.min(2, Style.cornerRadius)
+                    color: there ? Style.selectedStateColor(root.fg, Commons.Color.accent)
+                                 : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.15)
+                    MouseArea {
+                      anchors.fill: parent
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: root.useSlot(slotGroup.modelData.pact ? -1 : slotGroup.modelData.level, parent.there ? 1 : -1)
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          PlainText {
+            visible: spellsTab.rows.length === 0
+            width: parent.width
+            topPadding: Style.space(6)
+            bottomPadding: Style.space(6)
+            wrapMode: Text.WordWrap
+            text: !spellsTab.c ? strings.t("sheet.noCharacter")
+                : spellsTab.c.pdf !== "" && spellsTab.entry && spellsTab.entry.failed ? strings.t("spells.failed")
+                : spellsTab.c.pdf !== "" && (!spellsTab.entry || (spellsTab.entry.loading && !root.currentBook)) ? strings.t("spells.loading")
+                : root.onlyPrepared ? strings.t("spells.noneReady")
+                : strings.t("spells.noSheet")
+            color: root.dimFg
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.bodySmall
+          }
+
+          Repeater {
+            id: spellRepeater
+            model: spellsTab.rows
+
+            Column {
+              id: spellRow
+              required property var modelData
+              required property int index
+              readonly property bool isSpell: modelData.kind === "spell"
+              readonly property bool open: isSpell && !!root.openSpells[modelData.key]
+              readonly property var s: isSpell ? modelData.spell : null
+              readonly property var info: open ? root.spellTexts[Chars.spellKey(s.name)] || null : null
+              readonly property bool ready: isSpell && root.spellReady(s)
+              width: spellsTab.width
+              spacing: Style.space(2)
+
+              PanelSectionHeader {
+                visible: !spellRow.isSpell
+                width: parent.width
+                topPadding: (spellRow.index === 0 ? 0 : Style.space(8)) + Math.ceil(Style.font.caption * 0.15)
+                text: spellRow.isSpell ? "" : spellRow.modelData.title
+                foreground: root.fg
+                fontFamily: root.fontFamily
+              }
+
+              Rectangle {
+                visible: spellRow.isSpell
+                width: parent.width
+                height: spellLine.implicitHeight + Style.space(10)
+                radius: Math.min(4, Style.cornerRadius)
+                color: spellRow.index === root.spellIndex
+                       ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.10)
+                       : spellArea.containsMouse ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.05) : "transparent"
+
+                Item {
+                  id: spellLine
+                  anchors.left: parent.left
+                  anchors.right: parent.right
+                  anchors.verticalCenter: parent.verticalCenter
+                  anchors.leftMargin: Style.space(6)
+                  anchors.rightMargin: Style.space(6)
+                  implicitHeight: Math.max(spellName.implicitHeight, spellTag.implicitHeight)
+
+                  PlainText {
+                    id: spellName
+                    anchors.left: parent.left
+                    anchors.right: spellTag.left
+                    anchors.rightMargin: Style.space(8)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: (spellRow.open ? "▾  " : "▸  ") + (spellRow.s ? String(spellRow.s.name).replace(/\s*\[[^\]]*\]\s*$/, "") : "")
+                    color: root.fg
+                    opacity: spellRow.ready ? 1 : 0.55
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.body
+                    font.bold: spellRow.open
+                    elide: Text.ElideRight
+                  }
+                  PlainText {
+                    id: spellTag
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, parent.width * 0.45)
+                    text: !spellRow.s ? ""
+                        : [Chars.isRitual(spellRow.s) ? strings.t("spells.ritual") : "",
+                           Chars.alwaysPrepared(spellRow.s) ? strings.t("spells.alwaysPrepared")
+                           : root.currentPrepares && spellRow.s.level > 0 && !spellRow.ready ? strings.t("spells.notPrepared") : ""]
+                          .filter(function(x) { return x !== "" }).join(" · ")
+                    color: root.dimFg
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                    elide: Text.ElideRight
+                  }
+                }
+
+                MouseArea {
+                  id: spellArea
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: {
+                    root.spellIndex = spellRow.index
+                    root.toggleSpell(spellRow.modelData)
+                  }
+                }
+              }
+
+              // Open: how it's cast, the ways to cast it now, what it does.
+              Column {
+                visible: spellRow.open
+                width: parent.width - Style.space(24)
+                x: Style.space(18)
+                spacing: Style.space(5)
+                bottomPadding: Style.space(6)
+
+                PlainText {
+                  visible: text !== ""
+                  width: parent.width
+                  wrapMode: Text.WordWrap
+                  text: {
+                    var s = spellRow.s || {}, i = spellRow.info || {}
+                    var time = i.time || String(s.time || "").replace(/^1A\b/, "Action").replace(/^1BA\b/, "Bonus action").replace(/^1R\b/, "Reaction")
+                    return [time, i.range || s.range, i.duration || s.duration, s.saveHit, i.components || s.components]
+                      .filter(function(x) { return x }).join(" · ")
+                  }
+                  color: Commons.Color.accent
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                }
+
+                Row {
+                  visible: !!spellRow.s && spellRow.s.level > 0
+                  spacing: Style.space(4)
+                  readonly property var ways: spellRow.open ? root.castWays(spellRow.s) : []
+                  PlainText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: parent.ways.length > 0 ? strings.t("spells.castWith")
+                        : strings.t("spells.noWay").arg(Commons.I18n.formatNumber(spellRow.s ? spellRow.s.level : 0))
+                    color: root.dimFg
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                  }
+                  Repeater {
+                    model: parent.ways
+                    Button {
+                      required property var modelData
+                      text: modelData.slot === 0 ? strings.t("spells.ritualButton")
+                          : modelData.slot < 0 ? strings.t("spells.pactButton")
+                          : strings.t("spells.slotButton").arg(Commons.I18n.formatNumber(modelData.slot))
+                      bordered: true
+                      foreground: root.fg
+                      fontFamily: root.fontFamily
+                      fontSize: Style.font.caption
+                      onClicked: root.castSpell(spellRow.s, modelData.slot)
+                    }
+                  }
+                }
+
+                PlainText {
+                  visible: text !== ""
+                  width: parent.width
+                  wrapMode: Text.WordWrap
+                  text: {
+                    var s = spellRow.s
+                    if (!s) return ""
+                    return String(s.notes || "").split(/,\s*/).filter(function(part) {
+                      return part !== "" && !/^D:/.test(part) && !/^[VSM](\/[VSM])*$/.test(part) && String(s.range || "").indexOf(part) < 0
+                    }).join(", ")
+                  }
+                  color: root.dimFg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                }
+                PlainText {
+                  width: parent.width
+                  wrapMode: Text.WordWrap
+                  text: !spellRow.info ? strings.t("spells.lookingUp")
+                      : spellRow.info.missing ? strings.t("spells.missing")
+                      : spellRow.info.text
+                  color: !spellRow.info || spellRow.info.missing ? root.dimFg : root.fg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                  lineHeight: 1.15
+                }
+                PlainText {
+                  visible: text !== ""
+                  width: parent.width
+                  wrapMode: Text.WordWrap
+                  text: spellRow.info && spellRow.info.kind ? spellRow.info.kind : ""
+                  color: root.dimFg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                  font.italic: true
+                }
+              }
+            }
+          }
+
+          PlainText {
+            width: parent.width
+            topPadding: Style.space(8)
+            wrapMode: Text.WordWrap
+            text: strings.t("spells.keys")
             color: Qt.darker(root.fg, 2)
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption

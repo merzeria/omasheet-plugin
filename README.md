@@ -31,6 +31,13 @@ character tracker that writes XP and level into each character's PDF sheet.
   Read from the sheet each time the tab opens, so a new D&D Beyond export
   shows straight away. Features added in the Omasheet app are there too, and
   those hidden in the app are left out.
+- **Spells:** the character's spells by level, from their sheet or the
+  Omasheet app, with a box for each spell slot (click to use one or give it
+  back). Open a spell to read what it does, looked up once on the wiki, and
+  cast it with a slot of its level or higher, the pact slot, or as a ritual;
+  `c` casts the highlighted one with its lowest slot. Prepared spells are
+  marked as the app (or the sheet) has them, and `v` lists only those. Rests
+  bring slots back.
 - **Characters:** *Add from PDF* reads name, class, level and XP from a sheet.
   Works with the official fillable 5e sheet and D&D Beyond exports. A sheet whose
   XP says "(Milestone)" makes a milestone character, levelled up with the arrow.
@@ -82,9 +89,11 @@ subclass and its features, and new spells, written to the sheet at the end.
 The app and this panel share the character list.
 
 The wiki is only contacted when a level-up needs a class table it has not
-seen; each table is kept in `~/.cache/omasheet` for 30 days, and only
-feature names and table values are used. Without the wiki everything except
-the feature names still works.
+seen, or when a spell is opened whose page it has not read; each page is
+kept in `~/.cache/omasheet` for 30 days (shared with the app). From a class
+table only feature names and table values are used; from a spell's page, its
+level, casting lines and text, shown as plain text. Without the wiki
+everything except the feature names and spell descriptions still works.
 
 Characters are saved in `~/Documents/Omasheet/characters.json`, beside the
 sheets the Omasheet app makes. To move to another computer, copy the whole

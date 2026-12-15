@@ -272,3 +272,75 @@ console.log("resources ok")
   same(C.builtFeatures(null), [])
   console.log("own features ok")
 }
+
+// spell slots (Resources.js), as the app's spells.cpp has them
+{
+  const R = load("Resources.js")
+  const maxes = c => R.spellSlots(c).slots.map(s => s.max)
+  same(maxes({ className: "Wizard", sheetLevel: 5 }), [4, 3, 2])
+  same(maxes({ className: "Cleric", sheetLevel: 20 }), [4, 3, 3, 3, 3, 2, 2, 1, 1])
+  same(maxes({ className: "Paladin", sheetLevel: 1 }), [])
+  same(maxes({ className: "Paladin", sheetLevel: 1, rules: "2024" }), [2])
+  same(maxes({ className: "Artificer", sheetLevel: 3 }), [3])
+  same(maxes({ className: "Fighter", sheetLevel: 7, subclass: { name: "Eldritch Knight" } }), [4, 2])
+  same(maxes({ className: "Fighter", sheetLevel: 7 }), [])
+  // The sheet's own counts win, a multiclass character's among them.
+  same(R.spellSlots({ className: "Fighter", sheetLevel: 7 }, [4, 2, 0, 0, 0, 0, 0, 0, 0]).slots.map(s => s.max), [4, 2])
+  same(R.spellSlots({ className: "Warlock", sheetLevel: 11 }).pact, { level: 5, max: 3, used: 0, left: 3 })
+  assert(R.preparesSpells({ className: "Wizard" }) && !R.preparesSpells({ className: "Sorcerer" }))
+
+  let c = { className: "Wizard", sheetLevel: 3, extras: { keep: 1, table: { used: { "Arcane Recovery": 1 } } } }
+  c = Object.assign({}, c, { extras: R.useSlot(c, null, 1) })
+  c = Object.assign({}, c, { extras: R.useSlot(c, null, 2, 5) })
+  same(c.extras.table.slotsUsed, { "1": 1, "2": 2 })
+  assert.strictEqual(R.useSlot(c, null, 2), null)          // none left
+  assert.strictEqual(R.useSlot(c, null, 3), null)          // no such slot
+  assert.strictEqual(c.extras.keep, 1)
+  same(R.spellSlots(c).slots[1], { level: 2, max: 2, used: 2, left: 0 })
+  const back = Object.assign({}, c, { extras: R.useSlot(c, null, 1, -1) })
+  same(back.extras.table.slotsUsed, { "2": 2 })
+  // A short rest keeps them; a long rest brings them back.
+  let r = R.rest(c, false)
+  same(r.extras.table.slotsUsed, { "1": 1, "2": 2 }); assert(!r.slots)
+  r = R.rest(c, true)
+  assert(!("slotsUsed" in r.extras.table) && r.slots)
+  // A warlock's pact slots come back on a short rest.
+  let w = { className: "Warlock", sheetLevel: 5, extras: {} }
+  w = Object.assign({}, w, { extras: R.useSlot(w, null, -1) })
+  assert.strictEqual(w.extras.table.pactUsed, 1)
+  r = R.rest(w, false)
+  assert(!("pactUsed" in r.extras.table) && r.slots)
+  console.log("spell slots ok")
+}
+
+// the spells a character has, and which are prepared (Characters.js)
+{
+  const book = C.normalizeSpellbook({ spells: [
+    { name: "Sacred Flame", level: 0, prepared: "O" },
+    { name: "Faerie Fire", level: 1, prepared: "P", "class": "Cleric (Always Prepared)" },
+    { name: "Bless", level: 1, prepared: "P", notes: "1/LR" },
+    { name: "Detect Magic [R]", level: 1, prepared: "O" },
+    { name: "<b>x</b>", level: 12 }, { name: "", level: 1 }, null ],
+    casting: [{ "class": "Cleric", ability: "WIS", dc: "14", attack: "+6" }], slots: [4, "2", -3, 99] })
+  same(book.spells.map(s => s.name), ["Sacred Flame", "Faerie Fire", "Bless", "Detect Magic [R]"])
+  same(book.slots, [4, 2, 0, 9, 0, 0, 0, 0, 0])
+  same(C.normalizeSpellbook(null), { spells: [], casting: [], slots: null })
+  const cleric = { pdf: "c.pdf", extras: { spellbook: { own: [{ name: "Shield", level: 1 }] } } }
+  const all = C.spellsOf(cleric, book, {})
+  same(all.map(s => s.name), ["Sacred Flame", "Faerie Fire", "Bless", "Detect Magic [R]", "Shield"])
+  assert(all[4].own)
+  // The sheet's P, until the app's choice; always-prepared ones aren't listed.
+  same(C.preparedNames(cleric, all), ["bless"])
+  same(C.preparedNames({ extras: { spellbook: { prepared: ["Detect Magic [R]"] } } }, all), ["detect magic [r]"])
+  assert(C.isRitual(all[3]) && !C.isRitual(all[2]) && C.alwaysPrepared(all[1]))
+  assert.strictEqual(C.spellKey("Detect Magic [R]"), "detect magic")
+  // A character made in the app: the builder's spells, then names, whose
+  // level comes from their wiki page.
+  const built = { pdf: "", build: { spells: [{ name: "Armor of Agathys", level: 1 }] }, spells: ["Hex", "Eldritch Blast", "hex"] }
+  const texts = { hex: { kind: "1st-level enchantment" }, "eldritch blast": { kind: "Evocation cantrip" } }
+  same(C.spellsOf(built, null, texts).map(s => [s.name, s.level]), [["Armor of Agathys", 1], ["Hex", 1], ["Eldritch Blast", 0]])
+  same(C.spellsOf(built, null, {}).map(s => s.level), [1, -1, -1])
+  const t = C.normalizeSpellText({ kind: "1st-level", text: "a\u0000b\n\n\n\nc", junk: 1 })
+  same([t.kind, t.text], ["1st-level", "a b\n\nc"])
+  console.log("spells ok")
+}

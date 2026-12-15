@@ -353,7 +353,123 @@ function longText(raw) {
     .replace(/[\x00-\x09\x0b-\x1f\x7f]+/g, " ").replace(/\n{3,}/g, "\n\n").trim()
 }
 
-// What the Omasheet app keeps beside the sheet's features: the character's
+// ---- Spells
+
+// A sheet's spells as the helper read them ({spells, casting, slots}),
+// checked and cut to size.
+function normalizeSpellbook(raw) {
+  raw = raw && typeof raw === "object" ? raw : {}
+  var spells = []
+  var list = Array.isArray(raw.spells) ? raw.spells.slice(0, 300) : []
+  for (var i = 0; i < list.length; i++) {
+    var s = list[i] && typeof list[i] === "object" ? list[i] : {}
+    var name = cleanText(s.name, 60)
+    var level = Math.floor(Number(s.level))
+    if (name === "" || !(level >= 0 && level <= 9)) continue
+    var out = { name: name, level: level }
+    var keys = ["prepared", "source", "saveHit", "time", "range", "duration", "components", "notes", "class"]
+    for (var k = 0; k < keys.length; k++) out[keys[k]] = cleanText(s[keys[k]], 80)
+    spells.push(out)
+  }
+  var casting = []
+  var cl = Array.isArray(raw.casting) ? raw.casting.slice(0, 4) : []
+  for (var j = 0; j < cl.length; j++) {
+    var c = cl[j] || {}
+    casting.push({ "class": cleanText(c["class"], 40), ability: cleanText(c.ability, 20), dc: cleanText(c.dc, 10), attack: cleanText(c.attack, 10) })
+  }
+  var slots = null
+  if (Array.isArray(raw.slots)) {
+    slots = []
+    for (var n = 0; n < 9; n++) slots.push(Math.max(0, Math.min(9, Math.floor(Number(raw.slots[n]) || 0))))
+  }
+  return { spells: spells, casting: casting, slots: slots }
+}
+
+// What a spell's wiki page says, checked and cut to size.
+function normalizeSpellText(raw) {
+  raw = raw && typeof raw === "object" ? raw : {}
+  return { kind: cleanText(raw.kind, 120), time: cleanText(raw.time, 80), range: cleanText(raw.range, 80),
+           components: cleanText(raw.components, 200), duration: cleanText(raw.duration, 80),
+           text: String(raw.text === undefined || raw.text === null ? "" : raw.text).slice(0, 6000)
+                   .replace(/[\x00-\x09\x0b-\x1f\x7f]+/g, " ").replace(/\n{3,}/g, "\n\n").trim() }
+}
+
+// The lowercase name a spell's description is kept under: "Detect Magic [R]"
+// is "detect magic".
+function spellKey(name) {
+  return String(name || "").replace(/\s*[\[(].*$/, "").trim().toLowerCase()
+}
+
+function isRitual(spell) { return /\[R\]|\(ritual\)/i.test(spell && spell.name || "") }
+function alwaysPrepared(spell) { return /always prepared/i.test(spell && spell["class"] || "") }
+
+// Every spell the character has: the sheet's, or a character made in the
+// app has the builder's; then those added in the app (extras.spellbook.own).
+// Levels of spells known only by name come from their wiki page, when known.
+function spellsOf(c, book, texts) {
+  var out = []
+  if (!c) return out
+  texts = texts || {}
+  if (c.pdf !== "") {
+    var sheet = book && Array.isArray(book.spells) ? book.spells : []
+    for (var i = 0; i < sheet.length; i++) out.push(sheet[i])
+  } else {
+    var seen = {}
+    var built = c.build && Array.isArray(c.build.spells) ? c.build.spells.slice(0, 60) : []
+    for (var b = 0; b < built.length; b++) {
+      var s = built[b] || {}
+      var name = cleanText(s.name, 60)
+      var level = Math.floor(Number(s.level))
+      if (name === "" || seen[name.toLowerCase()]) continue
+      seen[name.toLowerCase()] = true
+      out.push({ name: name, level: level >= 0 && level <= 9 ? level : -1, time: cleanText(s.time, 40),
+                 range: cleanText(s.range, 40), duration: cleanText(s.duration, 40), components: cleanText(s.components, 40) })
+    }
+    var names = Array.isArray(c.spells) ? c.spells : []
+    for (var n = 0; n < names.length; n++) {
+      var nm = cleanText(names[n], 60)
+      if (nm === "" || seen[nm.toLowerCase()]) continue
+      seen[nm.toLowerCase()] = true
+      out.push({ name: nm, level: -1 })
+    }
+  }
+  var extras = c.extras && typeof c.extras === "object" ? c.extras : {}
+  var own = extras.spellbook && Array.isArray(extras.spellbook.own) ? extras.spellbook.own.slice(0, 60) : []
+  for (var o = 0; o < own.length; o++) {
+    var e = own[o] || {}
+    var en = cleanText(e.name, 60)
+    var el = Math.floor(Number(e.level))
+    if (en === "") continue
+    out.push({ name: en, level: el >= 0 && el <= 9 ? el : -1, time: cleanText(e.time, 40), range: cleanText(e.range, 40),
+               duration: cleanText(e.duration, 40), components: cleanText(e.components, 40), own: true })
+  }
+  // A level not known: from the wiki's "1st-level" or "Level 1" or "cantrip".
+  for (var k = 0; k < out.length; k++) {
+    if (out[k].level >= 0) continue
+    var kind = (texts[spellKey(out[k].name)] || {}).kind || ""
+    var m = /(\d)(st|nd|rd|th)?[- ]level|level (\d)/i.exec(kind)
+    if (m) out[k].level = parseInt(m[1] || m[3])
+    else if (/cantrip/i.test(kind)) out[k].level = 0
+  }
+  return out
+}
+
+// The spells prepared today, by lowercase name: chosen in the app
+// (extras.spellbook.prepared), or else what the sheet marks with a P.
+function preparedNames(c, spells) {
+  var extras = c && c.extras && typeof c.extras === "object" ? c.extras : {}
+  var chosen = extras.spellbook && Array.isArray(extras.spellbook.prepared) ? extras.spellbook.prepared : null
+  var out = []
+  if (chosen) {
+    for (var i = 0; i < chosen.length && i < 150; i++) out.push(String(chosen[i]).toLowerCase())
+    return out
+  }
+  for (var j = 0; j < spells.length; j++)
+    if (spells[j].prepared === "P" && !alwaysPrepared(spells[j])) out.push(spells[j].name.toLowerCase())
+  return out
+}
+
+// What the app keeps beside the sheet's features: the character's
 // own (extras.traits: a name, or a name with what it does and how often),
 // and the names of the sheet's that are hidden (extras.hiddenFeatures).
 function ownFeatures(c) {
