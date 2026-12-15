@@ -11,8 +11,12 @@ A d20 in the [Omarchy](https://omarchy.org) bar: a dice tray for D&D 5e and Mons
   Type any roll: `4d6kh3`, `2d20kl1+5`, `4d6dl1`, `d%`, `1d8+1d6-1`.
 - **Scores:** rolls ability scores, 4d6 drop the lowest, six times, with modifiers.
 - **Sheet:** one character at a time. Hit points (type `7` for damage, which temp
-  HP soak first, `+5` to heal, `t5` for temp HP, `=30` to set, `max 40`; Long rest
-  restores all), written to the sheet a moment after the last change. Every
+  HP soak first, `+5` to heal, `t5` for temp HP, `=30` to set, `max 40`),
+  written to the sheet a moment after the last change. Class resources (Second
+  Wind, Action Surge, Rage, Ki, Grit and more, with a box per use; `1`–`9` uses
+  one) and hit dice (`d` rolls one with Constitution and heals by it); a short
+  rest (`r`) and a long rest (`l`) bring back what the rules say. Resources you
+  added in the Omasheet app show here too. Every
   ability check, save and skill, initiative, weapon attacks and damage, and spell
   attacks roll with the sheet's own numbers, under advantage or disadvantage;
   a natural 20 on an attack doubles that weapon's next damage dice.

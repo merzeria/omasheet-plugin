@@ -171,3 +171,58 @@ same(C.normalizeCharacter({ id: "y", name: "Y", extras: "nope" }).extras, null)
   same(C.parseStore(C.serializeStore(moved, folder), folder), moved)
   console.log("folder: all tests passed")
 }
+
+// resources, hit dice and rests (Resources.js), kept as the app keeps them
+{
+  const R = load("Resources.js")
+  const gunslinger = {
+    name: "Test", className: "Fighter", sheetLevel: 3, rules: "2014",
+    subclass: { name: "Gunslinger" },
+    stats: { abilities: { wis: { score: 14, mod: 2 }, con: { score: 12, mod: 1 } } },
+    extras: { other: "kept", table: { used: { "Second Wind": 1, Grit: 1 }, hitDiceUsed: 2 } }
+  }
+  const byName = c => Object.fromEntries(R.list(c).map(r => [r.name, r]))
+  let res = byName(gunslinger)
+  same(Object.keys(res), ["Second Wind", "Action Surge", "Grit"])
+  same([res["Second Wind"].left, res["Second Wind"].max, res["Second Wind"].recharge], [0, 1, "short"])
+  same([res.Grit.max, res.Grit.left], [2, 1])                       // Wisdom +2
+  same(R.hitDice(gunslinger), { die: 10, total: 3, used: 2, left: 1 })
+
+  // Using one, and nothing past the maximum.
+  const after = Object.assign({}, gunslinger, { extras: R.use(gunslinger, "Action Surge", 1) })
+  assert.strictEqual(byName(after)["Action Surge"].left, 0)
+  assert.strictEqual(R.use(after, "Action Surge", 1), null)
+  assert.strictEqual(after.extras.other, "kept")
+  assert.strictEqual(gunslinger.extras.table.used["Action Surge"], undefined)  // the original is untouched
+
+  // A short rest brings back short-rest ones; hit dice wait for a long rest.
+  let rest = R.rest(after, false)
+  same(rest.back, ["Second Wind", "Action Surge", "Grit"])
+  same(rest.extras.table.used, {})
+  assert.strictEqual(rest.extras.table.hitDiceUsed, 2)
+  // A 2014 long rest brings back half the hit dice, at least one.
+  rest = R.rest(gunslinger, true)
+  assert.strictEqual(rest.extras.table.hitDiceUsed, 1)
+  rest = R.rest(Object.assign({}, gunslinger, { rules: "2024" }), true)
+  assert.strictEqual(rest.extras.table.hitDiceUsed, undefined)
+
+  // 2024's Second Wind: one back on a short rest.
+  const fighter24 = { className: "Fighter", sheetLevel: 4, rules: "2024", extras: { table: { used: { "Second Wind": 3 } } } }
+  same([byName(fighter24)["Second Wind"].max, byName(fighter24)["Second Wind"].recharge], [3, "shortOne"])
+  assert.strictEqual(R.rest(fighter24, false).extras.table.used["Second Wind"], 2)
+
+  // Spending a hit die rolls it with Constitution.
+  const spend = R.spendHitDie(gunslinger)
+  same([spend.notation, spend.extras.table.hitDiceUsed], ["1d10+1", 3])
+  assert.strictEqual(R.spendHitDie(Object.assign({}, gunslinger, { extras: { table: { hitDiceUsed: 3 } } })), null)
+
+  // Built scores come first, as in the app; added resources, known or not.
+  const bard = { className: "Bard", sheetLevel: 5, build: { abilities: { cha: 16 } },
+                 extras: { table: { custom: [{ name: "Grit" }, { name: "Luck", max: 3, recharge: "long" }, { name: "<b>x</b>", max: 500 }] } } }
+  res = byName(bard)
+  same([res["Bardic Inspiration"].max, res["Bardic Inspiration"].recharge], [3, "short"])   // short from level 5
+  same([res.Grit.max, res.Grit.custom, res.Luck.max, res["<b>x</b>"].max], [1, true, 3, 99])
+  same(R.list({ className: "Commoner", sheetLevel: 1 }).length, 0)
+  same(R.list(null), [])
+}
+console.log("resources ok")

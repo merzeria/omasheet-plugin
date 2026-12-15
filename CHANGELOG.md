@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0
+
+The Sheet tab tracks class resources and hit dice, as the Omasheet app does,
+and both show the same. Each resource the class and subclass have at that
+level (Second Wind, Action Surge, Rage, Ki, Grit, Superiority Dice and more)
+has a box per use: *Use* (or `1`–`9`) spends one, the arrow gives one back.
+*Hit die* (`d`) rolls one with Constitution and heals by it. *Short rest*
+(`r`) brings back what recharges on one; *Long rest* (`l`) now also brings
+back resources and hit dice: all of them in the 2024 rules, half in 2014.
+
+`sheet.py` follows the app's: on Windows its cache is in
+`%LOCALAPPDATA%\Omasheet\cache`, and making a new sheet works on a drive
+without hard links, such as a FAT USB stick.
+
 ## 1.1.1
 
 Writing a sheet is safer. If another program saved the sheet after Omasheet

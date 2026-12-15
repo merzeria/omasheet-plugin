@@ -6,6 +6,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "Dice.js" as Dice
 import "Characters.js" as Chars
+import "Resources.js" as Res
 
 // The tray behind the d20: a Dice tab that builds and rolls a pool, and a
 // Characters tab that tracks 5e XP and writes it into each character's
@@ -232,16 +233,64 @@ Panel {
     return true
   }
 
-  function setHp(c, hp) {
-    save(Chars.replaceCharacter(root.characters, c.id, { hp: hp }))
+  function setHp(c, hp, extras) {
+    var changes = { hp: hp }
+    if (extras) changes.extras = extras
+    save(Chars.replaceCharacter(root.characters, c.id, changes))
     // Several changes in a row go onto the sheet as one write.
     if (c.pdf !== "" && root.hpDirty.indexOf(c.id) < 0) root.hpDirty = root.hpDirty.concat([c.id])
     hpWriteTimer.restart()
   }
 
+  // ---- Resources, hit dice and rests, kept in extras.table the way the
+  // Omasheet app keeps them, so both show the same.
+
+  // A long rest: hit points, resources, and hit dice (all in the 2024 rules,
+  // half in the 2014 ones).
   function restCharacter(id) {
     var c = characterById(id)
-    if (c) setHp(c, Chars.longRest(c.hp))
+    if (!c) return
+    var r = Res.rest(c, true)
+    setHp(c, Chars.longRest(c.hp), r.extras)
+    setStatus(r.back.length > 0 ? strings.t("status.longRestBack").arg(c.name).arg(r.back.join(", "))
+                                : strings.t("status.longRest").arg(c.name), false)
+  }
+
+  function shortRest(id) {
+    var c = characterById(id)
+    if (!c) return
+    var r = Res.rest(c, false)
+    save(Chars.replaceCharacter(root.characters, c.id, { extras: r.extras }))
+    setStatus(r.back.length > 0 ? strings.t("status.shortRestBack").arg(c.name).arg(r.back.join(", "))
+                                : strings.t("status.shortRest").arg(c.name), false)
+  }
+
+  // Rolls one hit die with Constitution and heals by it (at least 1).
+  function spendHitDie(id) {
+    var c = characterById(id)
+    if (!c) return
+    var spend = Res.spendHitDie(c)
+    if (!spend) {
+      setStatus(strings.t("status.noHitDice").arg(c.name), false)
+      return
+    }
+    if (!rollText(spend.notation, strings.t("roll.hitDie"))) return
+    var healed = Chars.applyHpInput("+" + Math.max(1, root.lastRoll.total), c.hp)
+    setHp(c, healed.ok ? healed.hp : c.hp, spend.extras)
+  }
+
+  // count 1 uses one, -1 gives one back.
+  function useResource(id, name, count) {
+    var c = characterById(id)
+    if (!c) return
+    var extras = Res.use(c, name, count)
+    if (extras) save(Chars.replaceCharacter(root.characters, c.id, { extras: extras }))
+  }
+
+  function useResourceAt(index) {
+    var c = root.selectedCharacter
+    var all = c ? Res.list(c) : []
+    if (index < all.length) useResource(c.id, all[index].name, 1)
   }
 
   Timer {
@@ -834,6 +883,9 @@ Panel {
           if (!sc) return
           if (t === "h" || t === "H") hpField.forceActiveFocus()
           else if (t === "l" || t === "L") root.restCharacter(sc.id)
+          else if (t === "r" || t === "R") root.shortRest(sc.id)
+          else if (t === "d" || t === "D") root.spendHitDie(sc.id)
+          else if ("123456789".indexOf(t) >= 0) root.useResourceAt("123456789".indexOf(t))
           else if (t === "i" || t === "I") root.rollCheck(strings.t("roll.initiative"), sc.stats ? sc.stats.initiative || 0 : 0)
           else if (t === "a" || t === "A") root.mode = root.mode === "adv" ? "normal" : "adv"
           else if (t === "s" || t === "S") root.mode = root.mode === "dis" ? "normal" : "dis"
@@ -1794,6 +1846,9 @@ Panel {
           readonly property var c: root.selectedCharacter
           readonly property var st: c ? c.stats : null
           readonly property var hp: c ? c.hp : null
+          readonly property var dice: c ? Res.hitDice(c) : null
+          // Not "resources": every item has a property by that name.
+          readonly property var resourceList: c ? Res.list(c) : []
           readonly property real buttonGap: Style.space(4)
 
           function sign(n) { return (n >= 0 ? "+" : "−") + Commons.I18n.formatNumber(Math.abs(n)) }
@@ -2005,6 +2060,159 @@ Panel {
                 foreground: root.fg
                 fontFamily: root.fontFamily
                 onClicked: if (sheetTab.c) root.restCharacter(sheetTab.c.id)
+              }
+            }
+
+            // ---- Hit dice and a short rest.
+            Item {
+              visible: !!sheetTab.dice && sheetTab.dice.die > 0
+              width: parent.width
+              height: Math.max(hitDiceText.implicitHeight, restButtons.implicitHeight)
+
+              PlainText {
+                id: hitDiceText
+                anchors.left: parent.left
+                anchors.right: restButtons.left
+                anchors.rightMargin: Style.space(8)
+                anchors.verticalCenter: parent.verticalCenter
+                text: sheetTab.dice ? strings.t("sheet.hitDice").arg(Commons.I18n.formatNumber(sheetTab.dice.left))
+                                        .arg(Commons.I18n.formatNumber(sheetTab.dice.total)).arg(sheetTab.dice.die) : ""
+                color: sheetTab.dice && sheetTab.dice.left === 0 ? Commons.Color.urgent : root.dimFg
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+                elide: Text.ElideRight
+              }
+
+              Row {
+                id: restButtons
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.space(6)
+
+                Button {
+                  iconText: "󱅕"
+                  text: strings.t("sheet.hitDie")
+                  tooltipText: strings.t("sheet.hitDieTip")
+                  enabled: !!sheetTab.dice && sheetTab.dice.left > 0
+                  opacity: enabled ? 1 : 0.4
+                  bordered: true
+                  foreground: root.fg
+                  fontFamily: root.fontFamily
+                  fontSize: Style.font.bodySmall
+                  onClicked: if (sheetTab.c) root.spendHitDie(sheetTab.c.id)
+                }
+                Button {
+                  iconText: "\u{F0176}"
+                  text: strings.t("sheet.shortRest")
+                  tooltipText: strings.t("sheet.shortRestTip")
+                  bordered: true
+                  foreground: root.fg
+                  fontFamily: root.fontFamily
+                  fontSize: Style.font.bodySmall
+                  onClicked: if (sheetTab.c) root.shortRest(sheetTab.c.id)
+                }
+              }
+            }
+          }
+
+          // ---- Class resources: Second Wind, Rage, Grit, and the app's own.
+          Column {
+            visible: sheetTab.resourceList.length > 0
+            width: parent.width
+            spacing: Style.space(4)
+
+            PanelSectionHeader {
+              text: strings.t("sheet.resources")
+              foreground: root.fg
+              fontFamily: root.fontFamily
+            }
+
+            Repeater {
+              model: sheetTab.resourceList
+
+              Item {
+                id: resourceRow
+                required property var modelData
+                required property int index
+                width: sheetTab.width
+                height: Math.max(resourceName.implicitHeight, resourceButtons.implicitHeight)
+
+                PlainText {
+                  id: resourceName
+                  anchors.left: parent.left
+                  anchors.right: resourceBoxes.visible ? resourceBoxes.left : resourceCount.left
+                  anchors.rightMargin: Style.space(8)
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: (resourceRow.index < 9 ? (resourceRow.index + 1) + "  " : "") + resourceRow.modelData.name
+                  color: root.fg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                  elide: Text.ElideRight
+                }
+
+                // A box for each use, while there are few enough to count.
+                Row {
+                  id: resourceBoxes
+                  visible: resourceRow.modelData.max <= 10
+                  anchors.right: resourceCount.left
+                  anchors.rightMargin: Style.space(8)
+                  anchors.verticalCenter: parent.verticalCenter
+                  spacing: Style.space(3)
+                  Repeater {
+                    model: resourceRow.modelData.max
+                    Rectangle {
+                      required property int index
+                      width: Style.space(9)
+                      height: width
+                      radius: Math.min(2, Style.cornerRadius)
+                      color: index < resourceRow.modelData.left ? Style.selectedStateColor(root.fg, Commons.Color.accent)
+                                                                : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.15)
+                    }
+                  }
+                }
+
+                PlainText {
+                  id: resourceCount
+                  anchors.right: resourceButtons.left
+                  anchors.rightMargin: Style.space(8)
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: Commons.I18n.formatNumber(resourceRow.modelData.left) + " / " + Commons.I18n.formatNumber(resourceRow.modelData.max)
+                  color: resourceRow.modelData.left === 0 ? Commons.Color.urgent : root.dimFg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                }
+
+                Row {
+                  id: resourceButtons
+                  anchors.right: parent.right
+                  anchors.verticalCenter: parent.verticalCenter
+                  spacing: Style.space(4)
+
+                  Button {
+                    id: useButton
+                    text: strings.t("sheet.use")
+                    tooltipText: strings.t("recharge." + resourceRow.modelData.recharge)
+                    enabled: resourceRow.modelData.left > 0
+                    opacity: enabled ? 1 : 0.4
+                    bordered: true
+                    foreground: root.fg
+                    fontFamily: root.fontFamily
+                    fontSize: Style.font.bodySmall
+                    onClicked: if (sheetTab.c) root.useResource(sheetTab.c.id, resourceRow.modelData.name, 1)
+                  }
+                  Button {
+                    iconText: "\u{F054C}"
+                    tooltipText: strings.t("sheet.giveBack")
+                    enabled: resourceRow.modelData.used > 0
+                    opacity: enabled ? 1 : 0.4
+                    height: useButton.height
+                    bordered: true
+                    foreground: root.fg
+                    fontFamily: root.fontFamily
+                    fontSize: Style.font.bodySmall
+                    onClicked: if (sheetTab.c) root.useResource(sheetTab.c.id, resourceRow.modelData.name, -1)
+                  }
+                }
               }
             }
           }

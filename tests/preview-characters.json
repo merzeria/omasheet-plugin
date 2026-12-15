@@ -105,6 +105,18 @@
     "passive": 14,
     "speed": "30 ft.",
     "maxHp": 49
+   },
+   "subclass": {
+    "name": "Gunslinger"
+   },
+   "extras": {
+    "table": {
+     "used": {
+      "Second Wind": 1,
+      "Grit": 2
+     },
+     "hitDiceUsed": 2
+    }
    }
   },
   {
