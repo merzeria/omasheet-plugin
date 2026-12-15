@@ -84,6 +84,12 @@ if [[ ! -f $work/shots/dice.png ]]; then
   grep -E "ERR|rror" "$work/log" >&2 || echo "preview: the panel didn't render" >&2
   exit 1
 fi
-magick "$work"/shots/{characters,sheet,dice}.png -background none -gravity north \
-  -splice 24x0 +append -chop 24x0 -strip -define png:compression-level=9 "$out"
+# A 24 px gap to the right of the first two tabs (gravity east: with north
+# the gap is cut into the middle of the image), then side by side, tops
+# aligned.
+magick -background none \
+  \( "$work/shots/characters.png" -gravity east -splice 24x0 \) \
+  \( "$work/shots/sheet.png" -gravity east -splice 24x0 \) \
+  "$work/shots/dice.png" -gravity north +append \
+  -strip -define png:compression-level=9 "$out"
 echo "$out"
