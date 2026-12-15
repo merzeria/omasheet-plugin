@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.merzeria.omasheet",
+  "name": "Omasheet",
+  "version": "1.0.0",
+  "author": "merzeria",
+  "license": "MIT",
+  "homepage": "https://github.com/merzeria/omasheet-plugin",
+  "description": "Dice tray for D&D and Monster of the Week, with a 5e character tracker that writes XP and level into fillable PDF sheets",
+  "keywords": [
+    "dice",
+    "dnd",
+    "5e",
+    "rpg",
+    "tabletop",
+    "character sheet"
+  ],
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Omasheet",
+    "description": "Roll dice and track character XP",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

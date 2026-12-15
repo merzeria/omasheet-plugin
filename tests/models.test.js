@@ -1,0 +1,158 @@
+// node tests/models.test.js — checks the pure dice and character logic.
+const fs = require("fs"), path = require("path"), vm = require("vm"), assert = require("assert")
+function load(file) {
+  const src = fs.readFileSync(path.join(__dirname, "..", file), "utf8").replace(/^\.pragma library\s*$/m, "")
+  const ctx = {}; vm.createContext(ctx); vm.runInContext(src, ctx); return ctx
+}
+const Dice = load("Dice.js"), C = load("Characters.js")
+const same = (a, b) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b))
+const seq = vals => { let i = 0; return () => vals[i++ % vals.length] }   // values in [0,1)
+const face = (v, s) => (v - 0.5) / s                                     // rng value giving face v on dS
+
+// parsing
+for (const ok of ["d20", "2d6+3", "4d6kh3", "2d20kl1", "4d6dl1", "d%", "1d8 + 1d6 - 1", "-2+d4", "3D6"]) assert(Dice.parse(ok).ok, ok)
+for (const bad of ["", "2d", "d1", "4d6kh5", "1d20+", "2d6 3", "101d6", "1d1001", "abc", "<img src=x>", "4d6dl4"]) assert(!Dice.parse(bad).ok, bad)
+assert.strictEqual(Dice.parse("4d6dl1").notation, "4d6dl1")
+assert.strictEqual(Dice.parse("d%").terms[0].sides, 100)
+
+// rolling and keeping
+let r = Dice.roll(Dice.parse("4d6kh3"), seq([face(6,6), face(1,6), face(4,6), face(3,6)]))
+assert.strictEqual(r.total, 13); assert.strictEqual(Dice.breakdown(r), "[6, (1), 4, 3]")
+r = Dice.roll(Dice.parse("4d6dl1"), seq([face(2,6), face(2,6), face(5,6), face(1,6)]))
+assert.strictEqual(r.total, 9)
+r = Dice.roll(Dice.parse("2d20kl1+5"), seq([face(18,20), face(1,20)]))
+assert.strictEqual(r.total, 6); assert.strictEqual(r.natural, 1); assert.strictEqual(Dice.outcome(r, "5e"), "outcome.fumble")
+r = Dice.roll(Dice.parse("d20+d4"), seq([face(20,20), face(2,4)]))
+assert.strictEqual(r.natural, null)
+r = Dice.roll(Dice.parse("1d20-2"), seq([face(20,20)]))
+assert.strictEqual(r.total, 18); assert.strictEqual(Dice.outcome(r, "5e"), "outcome.crit")
+assert.strictEqual(Dice.roll(Dice.parse("d6"), () => 0.999999).total, 6)
+assert.strictEqual(Dice.roll(Dice.parse("d6"), () => 0).total, 1)
+
+// MotW bands
+assert.strictEqual(Dice.outcome({ total: 10 }, "motw"), "outcome.full")
+assert.strictEqual(Dice.outcome({ total: 7 }, "motw"), "outcome.mixed")
+assert.strictEqual(Dice.outcome({ total: 6 }, "motw"), "outcome.miss")
+
+// tray pool
+let pool = Dice.addDie(Dice.addDie(Dice.addDie({}, 6, 1), 6, 1), 20, 1)
+assert.strictEqual(Dice.poolNotation(pool, 3, "normal", "5e"), "1d20+2d6+3")
+assert.strictEqual(Dice.poolNotation({ 20: 1 }, -1, "adv", "5e"), "2d20kh1-1")
+assert.strictEqual(Dice.poolNotation({ 20: 1 }, 0, "dis", "5e"), "2d20kl1")
+assert.strictEqual(Dice.poolNotation({}, 2, "normal", "motw"), "2d6+2")
+assert.strictEqual(Dice.poolNotation({}, 0, "adv", "5e"), "2d20kh1")
+assert(Dice.poolIsEmpty(Dice.addDie({ 6: 1 }, 6, -1)))
+for (const s of ["2d20kh1-1", "1d20+2d6+3"]) assert(Dice.parse(s).ok)
+let h = []; for (let i = 0; i < 15; i++) h = Dice.pushHistory(h, { total: i })
+assert.strictEqual(h.length, 10); assert.strictEqual(h[0].total, 14)
+
+// levels
+assert.strictEqual(C.levelForXp(0), 1); assert.strictEqual(C.levelForXp(299), 1); assert.strictEqual(C.levelForXp(300), 2)
+assert.strictEqual(C.levelForXp(6500), 5); assert.strictEqual(C.levelForXp(355000), 20); assert.strictEqual(C.levelForXp(9e6), 20)
+assert.strictEqual(C.nextThreshold(1), 300); assert.strictEqual(C.nextThreshold(20), -1)
+assert.strictEqual(C.levelProgress(600), 0.5); assert.strictEqual(C.levelProgress(400000), 1)
+same([1, 4, 5, 9, 13, 17, 20].map(C.proficiencyBonus), [2, 2, 3, 4, 5, 6, 6])
+assert.strictEqual(C.applyXpInput("300", 100).xp, 400)
+assert.strictEqual(C.applyXpInput("+1,200", 0).xp, 1200)
+assert.strictEqual(C.applyXpInput("-500", 100).xp, 0)
+assert.strictEqual(C.applyXpInput("=6500", 100).xp, 6500)
+assert(!C.applyXpInput("abc", 0).ok); assert(!C.applyXpInput("", 0).ok); assert(!C.applyXpInput("1e9", 0).ok)
+
+// names and the store are untrusted
+assert.strictEqual(C.cleanText("--exec rm\n-rf", 40), "exec rm -rf")
+assert.strictEqual(C.cleanText("<img src=x>", 40), "<img src=x>")      // kept literally; shown as PlainText
+assert.strictEqual(C.cleanPath("relative.pdf"), ""); assert.strictEqual(C.cleanPath("/a/b.txt"), "")
+assert.strictEqual(C.cleanPath("/sheets/Thorin.PDF"), "/sheets/Thorin.PDF")
+const store = C.parseStore(JSON.stringify({ characters: [
+  { id: "thorin", name: "Thorin", className: "Fighter", xp: 450, pdf: "/x/t.pdf" },
+  { id: "thorin", name: "Dupe", xp: 1 }, { id: "../bad", name: "x" }, { id: "ok", name: "" }, null,
+  { id: "neg", name: "Neg", xp: -40, pdf: "../evil.pdf" }] }))
+same(store.map(c => c.id), ["thorin", "neg"]); assert.strictEqual(store[1].xp, 0); assert.strictEqual(store[1].pdf, "")
+same(C.parseStore("not json"), [])
+same(C.parseStore(C.serializeStore(store)), store)
+const added = C.fromSheet({ name: "", className: "Rogue", xp: 900 }, "/sheets/Wren Sheet.pdf", store)
+assert.strictEqual(added.name, "Wren Sheet"); assert.strictEqual(added.id, "wren-sheet")
+assert.strictEqual(C.makeId("Thorin", store), "thorin-2")
+assert.strictEqual(C.replaceCharacter(store, "neg", { xp: 5 })[1].xp, 5)
+assert.strictEqual(C.removeCharacter(store, "neg").length, 1)
+// milestone characters
+const brannoc = C.fromSheet({ name: "Brannoc", className: "Fighter", level: 3, xp: 0, milestone: true }, "/sheets/brannoc.pdf", [])
+assert.strictEqual(brannoc.milestone, true); assert.strictEqual(C.levelOf(brannoc), 3)
+assert.strictEqual(C.levelOf(C.normalizeCharacter({ id: "a", name: "A", xp: 6500 })), 5)
+assert.strictEqual(C.levelOf(C.normalizeCharacter({ id: "a", name: "A", milestone: true, level: 40 })), 20)
+assert.strictEqual(C.applyLevelInput("+1", 3).level, 4)
+assert.strictEqual(C.applyLevelInput("7", 3).level, 7)
+assert.strictEqual(C.applyLevelInput("=2", 3).level, 2)
+assert.strictEqual(C.applyLevelInput("-5", 3).level, 1)
+assert(!C.applyLevelInput("300xp", 3).ok)
+same(C.parseStore(C.serializeStore([brannoc])), [brannoc])
+
+// What the Omasheet app records at a level-up survives the plugin's own saves,
+// checked: only wiki links, plain names, no duplicates.
+const leveled = C.normalizeCharacter({ id: "brannoc", name: "Brannoc", milestone: true, level: 4,
+  subclass: { name: "Gunslinger", url: "https://dnd5e.wikidot.com/fighter:gunslinger" },
+  feats: ["Tough", "Tough", "<b>Alert</b>", 7], spells: "Shield" })
+same(leveled.subclass, { name: "Gunslinger", url: "https://dnd5e.wikidot.com/fighter:gunslinger" })
+same(leveled.feats, ["Tough", "<b>Alert</b>", "7"])
+same(leveled.spells, [])
+same(C.normalizeCharacter({ id: "a", name: "A", subclass: { name: "X", url: "javascript:alert(1)" } }).subclass, { name: "X", url: "" })
+same(C.normalizeCharacter({ id: "a", name: "A", subclass: "Champion" }).subclass, null)
+
+// The app's build and equipment survive a save from the plugin as they are.
+var carried = { weapons: [{ name: "Pistol", magic: 1 }], coins: { gp: 12 }, magic: [{ name: "Cloak of Protection", attuned: true }] }
+var kept = C.parseStore(C.serializeStore([C.normalizeCharacter({ id: "g", name: "G", equipment: carried, build: { species: "Giff" } })]))[0]
+same(kept.equipment, carried)
+same(kept.build, { species: "Giff" })
+same(C.normalizeCharacter({ id: "a", name: "A", equipment: [1, 2] }).equipment, null)
+same(C.normalizeCharacter({ id: "a", name: "A", build: { notes: "x".repeat(40000) } }).build, null)
+same(C.parseStore(C.serializeStore([leveled])), [leveled])
+// pending level-ups
+const g2 = C.fromSheet({ name: "Brannoc", className: "Fighter", level: 3, milestone: true, rules: "2024" }, "/x/g.pdf", [])
+assert.strictEqual(C.rulesOf(g2), "2024"); assert.strictEqual(g2.sheetLevel, 3); assert(!C.needsLevelUp(g2))
+const g3 = C.replaceCharacter([g2], g2.id, { level: 4 })[0]
+assert(C.needsLevelUp(g3)); assert(!C.needsLevelUp(Object.assign({}, g3, { pdf: "" })))
+assert.strictEqual(C.rulesOf(C.normalizeCharacter({ id: "a", name: "A", rules: "1999" })), "2014")
+assert.strictEqual(C.normalizeCharacter({ id: "a", name: "A", xp: 900 }).sheetLevel, 3)   // old stores: nothing pending
+console.log("models: all tests passed")
+
+// ---- stats, HP and rolls from them
+{
+  const raw = { abilities: { str: { score: 12, mod: 1 }, dex: { score: 18, mod: 4 } },
+    saves: { str: { value: 3, prof: 1 } }, skills: { stealth: { value: 4, prof: 0 }, acrobatics: { value: 6, prof: 1 } },
+    weapons: [{ name: "Unarmed Strike", atk: 3, damage: "2 Bludgeoning" }, { name: "<img src=x>", atk: "x", damage: "1d8+3 Slashing" }, { name: "" }],
+    initiative: 4, ac: 14, maxHp: 36, speed: "30 ft.\nSwim", spellAtk: null }
+  const st = C.normalizeStats(raw)
+  assert.strictEqual(st.weapons.length, 2); assert.strictEqual(st.weapons[1].name, "<img src=x>"); assert.strictEqual(st.weapons[1].atk, null)
+  assert.strictEqual(st.speed, "30 ft. Swim"); assert.strictEqual(st.spellAtk, null)
+  assert.strictEqual(C.skillBonus(st, "acrobatics"), 6); assert.strictEqual(C.skillBonus(st, "athletics"), 1)   // falls back to STR mod
+  assert.strictEqual(C.saveBonus(st, "dex"), 4); assert.strictEqual(C.saveBonus(st, "str"), 3)
+  assert.strictEqual(C.normalizeStats("nope"), null)
+
+  let hp = C.normalizeHp(null, 36); same(hp, { max: 36, current: 36, temp: 0 })
+  hp = C.applyHpInput("t5", hp).hp; same(hp, { max: 36, current: 36, temp: 5 })
+  hp = C.applyHpInput("t3", hp).hp; assert.strictEqual(hp.temp, 5)
+  hp = C.applyHpInput("8", hp).hp; same(hp, { max: 36, current: 33, temp: 0 })
+  hp = C.applyHpInput("-40", hp).hp; assert.strictEqual(hp.current, 0)
+  hp = C.applyHpInput("+50", hp).hp; assert.strictEqual(hp.current, 36)
+  hp = C.applyHpInput("=20", hp).hp; assert.strictEqual(hp.current, 20)
+  hp = C.applyHpInput("max 44", hp).hp; same(hp, { max: 44, current: 20, temp: 0 })
+  same(C.longRest({ max: 44, current: 3, temp: 7 }), { max: 44, current: 44, temp: 0 })
+  assert(!C.applyHpInput("lots", hp).ok)
+  same(C.normalizeHp({ max: 30, current: 99, temp: -3 }, null), { max: 30, current: 30, temp: 0 })
+  const stored = C.normalizeCharacter({ id: "g", name: "G", stats: raw, hp: { current: 20, temp: 2 } })
+  same(stored.hp, { max: 36, current: 20, temp: 2 }); same(C.parseStore(C.serializeStore([stored])), [stored])
+
+  assert.strictEqual(Dice.checkNotation(4, "normal"), "1d20+4"); assert.strictEqual(Dice.checkNotation(-1, "adv"), "2d20kh1-1")
+  assert.strictEqual(Dice.checkNotation(0, "dis"), "2d20kl1")
+  assert.strictEqual(Dice.damageNotation("1d8+3 Slashing"), "1d8+3"); assert.strictEqual(Dice.damageNotation("2 Bludgeoning"), "2")
+  assert.strictEqual(Dice.damageNotation("2d6 + 1d4 - 1 fire"), "2d6+1d4-1"); assert.strictEqual(Dice.damageNotation("Special"), "")
+  assert.strictEqual(Dice.critNotation("1d8+3"), "2d8+3"); assert.strictEqual(Dice.critNotation("2d6+1d4"), "4d6+2d4")
+  const scores = Dice.rollAbilityScores(() => 0.999)
+  assert.strictEqual(scores.length, 6); assert.strictEqual(scores[0].total, 18); assert.strictEqual(scores[0].mod, 4)
+  console.log("stats: all tests passed")
+}
+
+// The app's hand-added bonuses, feats and traits survive too.
+var extras = { bonuses: { attack: 1 }, traits: ["Firearms Mastery"], profs: [{ type: "language", name: "Giant" }] }
+same(C.parseStore(C.serializeStore([C.normalizeCharacter({ id: "x", name: "X", extras: extras })]))[0].extras, extras)
+same(C.normalizeCharacter({ id: "y", name: "Y", extras: "nope" }).extras, null)

@@ -1,0 +1,95 @@
+# Omasheet
+
+A d20 in the [Omarchy](https://omarchy.org) bar: a dice tray for D&D 5e and Monster of the Week, and a
+5e character tracker that writes XP and level into each character's PDF sheet.
+
+- **Left click** opens the tray, **right click** rolls the tray's current dice.
+- **Dice:** click a die to add it, right click to take one away; modifier,
+  advantage/disadvantage; MotW mode rolls 2d6 + rating with full / mixed / miss.
+  Type any roll: `4d6kh3`, `2d20kl1+5`, `4d6dl1`, `d%`, `1d8+1d6-1`.
+- **Scores:** rolls ability scores, 4d6 drop the lowest, six times, with modifiers.
+- **Sheet:** one character at a time. Hit points (type `7` for damage, which temp
+  HP soak first, `+5` to heal, `t5` for temp HP, `=30` to set, `max 40`; Long rest
+  restores all), written to the sheet a moment after the last change. Every
+  ability check, save and skill, initiative, weapon attacks and damage, and spell
+  attacks roll with the sheet's own numbers, under advantage or disadvantage;
+  a natural 20 on an attack doubles that weapon's next damage dice.
+- **Characters:** *Add from PDF* reads name, class, level and XP from a sheet.
+  Works with the official fillable 5e sheet and D&D Beyond exports. A sheet whose
+  XP says "(Milestone)" makes a milestone character, levelled up with the arrow.
+  Giving XP (`300`, `-50`, `=6500`) or a level works out the level and rewrites
+  the sheet's XP, Class & Level and Proficiency Bonus. The file before each
+  write is kept as `<sheet>.pdf.bak`.
+
+## Install
+
+```bash
+omarchy plugin add https://github.com/merzeria/omasheet-plugin.git --enable
+omarchy pkg add python-pypdf   # only needed for writing to PDF sheets
+```
+
+Update with `omarchy plugin update io.github.merzeria.omasheet`.
+
+## Level-ups
+
+ When a character with a sheet gains a level, their card shows
+what the level brings before anything is written:
+
+- new features and class table values (Second Wind 2 → 3, Sneak Attack 2d6 → 3d6),
+  taken from the class table on the community wiki: dnd5e.wikidot.com for the
+  2014 rules, dnd2024.wikidot.com for 2024 (set per character, read from the
+  sheet where it says PHB-2024);
+- hit points: the average or a roll in the tray (hit die + CON, plus Tough,
+  Dwarven Toughness or Draconic Resilience when the sheet lists them);
+- reminders for the choices that are yours: ASI or feat, subclass, new spells.
+
+*Write level-up to sheet* then sets class & level, proficiency bonus, Max HP,
+hit dice, spell slots, every proficient save and skill, passive scores, weapon
+attack bonuses and spell save DC/attack (when the proficiency bonus changes),
+and adds the new features with a link to the wiki page.
+
+*Level up in Omasheet* appears when the separate Omasheet desktop app is
+installed, and opens it on the character, for the level-ups with choices: an
+ability increase (carried through to everything it affects) or a feat, the
+subclass and its features, and new spells, written to the sheet at the end.
+The app and this panel share the character list.
+
+The wiki is only contacted when a level-up needs a class table it has not
+seen; each table is kept in `~/.cache/omasheet` for 30 days, and only
+feature names and table values are used. Without the wiki everything except
+the feature names still works.
+
+Characters are saved in `~/.local/share/omasheet/characters.json`.
+Sheet updates need pypdf: `omarchy pkg add python-pypdf`.
+
+IPC: `omarchy-shell io.github.merzeria.omasheet toggle | dice | characters | sheet | roll "2d6+3"`
+
+## Developing
+
+The installed folder is a git clone, and the bar reloads the plugin whenever a
+file in it is saved, so the loop is: edit, look, test, commit.
+
+```bash
+cd ~/.config/omarchy/plugins/io.github.merzeria.omasheet
+node tests/models.test.js                  # dice and character logic
+omarchy plugin validate .                  # the manifest
+omarchy agent look plugin .                # the widget, rendered offscreen
+omarchy-shell io.github.merzeria.omasheet toggle   # the panel, on the real bar
+```
+
+- `Dice.js` and `Characters.js` hold the logic, free of QML, so they're
+  tested with plain Node. Put new logic there, with a test.
+- `Panel.qml` is the panel, `BarWidget.qml` the d20 in the bar, and
+  `i18n/en.json` every string the user sees.
+- `sheet.py` reads and writes PDF sheets and reads the wikis. It's shared
+  with the Omasheet app, which keeps the original; copy changes across.
+- Text from sheets, the wikis or the character file is shown as plain text,
+  never rich text.
+
+To release, raise `version` in `manifest.json`, note it in `CHANGELOG.md`,
+commit, tag it (`git tag v1.1.0`) and push with `git push --follow-tags`.
+Everyone who installed the plugin gets it with `omarchy plugin update`.
+
+## License
+
+MIT
