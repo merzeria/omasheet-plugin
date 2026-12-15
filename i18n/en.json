@@ -112,6 +112,7 @@
   "remind.prof": "Proficiency %1 → %2: proficient saves, skills, passives, attacks and spell DC go up with it",
   "levelup.slots": "Spell slots: %1",
   "tab.sheet": "Sheet",
+  "tab.features": "Features",
   "scores.button": "Scores",
   "scores.tip": "Roll ability scores: 4d6, drop the lowest, six times (z)",
   "scores.label": "Ability scores",
@@ -189,5 +190,11 @@
   "sheet.critTip": "Critical hit: the damage dice roll twice",
   "sheet.reload": "Reload from sheet",
   "sheet.reloadTip": "Read the numbers again, after editing the PDF elsewhere",
-  "sheet.keys": "↑↓ character · Enter or h hit points · r short rest · l long rest · d hit die · 1–9 use · e app · i initiative · a/s adv/dis"
+  "sheet.keys": "↑↓ character · Enter or h hit points · r short rest · l long rest · d hit die · 1–9 use · e app · i initiative · a/s adv/dis",
+  "features.noSheet": "Features and what they do are read from the character's PDF sheet. Link one on the Characters tab.",
+  "features.loading": "Reading the features from the sheet…",
+  "features.failed": "The sheet couldn't be read.",
+  "features.none": "The sheet's Features & Traits are empty.",
+  "features.text": "Notes",
+  "features.keys": "↑↓ feature · Enter open or close · [ ] character · e app"
 }

@@ -242,3 +242,22 @@ console.log("resources ok")
   assert.strictEqual(C.statsOf({ level: 1 }), null)
   console.log("app numbers ok")
 }
+
+// the sheet's features, as sheet.py's traits gives them
+{
+  const raw = [
+    { title: "Fighter <b>Features</b>", features: [
+      { name: "Second\u0000Wind", source: "PHB 91", uses: ["2 / Long Rest", 5, ""], text: "One.\n\nTwo.\u0007", options: [] },
+      { name: "Trick Shots", source: "CR", uses: "nope", text: null,
+        options: [{ name: "Deadeye", uses: ["Special"], text: "x".repeat(5000) }] }] },
+    { title: "Empty", features: [] },
+    "junk"
+  ]
+  const t = C.normalizeTraits(raw)
+  same(t.length, 1)
+  same([t[0].title, t[0].features[0].name, t[0].features[0].uses], ["Fighter <b>Features</b>", "Second Wind", ["2 / Long Rest", "5"]])
+  same(t[0].features[0].text, "One.\n\nTwo.")
+  same([t[0].features[1].uses, t[0].features[1].text, t[0].features[1].options[0].text.length], [[], "", 4000])
+  same(C.normalizeTraits(null), [])
+  console.log("features ok")
+}

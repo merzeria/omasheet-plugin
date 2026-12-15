@@ -25,6 +25,11 @@ A d20 in the [Omarchy](https://omarchy.org) bar: a dice tray for D&D 5e and Mons
   ability check, save and skill, initiative, weapon attacks and damage, and spell
   attacks roll with the sheet's own numbers, under advantage or disadvantage;
   a natural 20 on an attack doubles that weapon's next damage dice.
+- **Features:** every feature on the character's sheet (class, subclass,
+  species, feats) by name, with how often it can be used; click one, or
+  `↑↓` and Enter, to read what it does, choices like trick shots included.
+  Read from the sheet each time the tab opens, so a new D&D Beyond export
+  shows straight away.
 - **Characters:** *Add from PDF* reads name, class, level and XP from a sheet.
   Works with the official fillable 5e sheet and D&D Beyond exports. A sheet whose
   XP says "(Milestone)" makes a milestone character, levelled up with the arrow.

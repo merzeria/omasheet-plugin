@@ -10,6 +10,13 @@ has a box per use: *Use* (or `1`–`9`) spends one, the arrow gives one back.
 (`r`) brings back what recharges on one; *Long rest* (`l`) now also brings
 back resources and hit dice: all of them in the 2024 rules, half in 2014.
 
+A Features tab lists the features on the character's sheet by name, the
+way D&D Beyond's export groups them: the class's, the subclass's, the
+species' and the feats'. Click one, or press Enter on it, to read what it
+does, with any choices made within it (a Gunslinger's trick shots, weapon
+masteries) underneath. `omarchy-shell io.github.merzeria.omasheet features`
+opens it.
+
 The Omasheet app is a click away: middle click the d20, press `e`, or use
 the *Omasheet* button at the top of the Characters and Sheet tabs. It opens
 on the character you're looking at, or, when the app is already open, its

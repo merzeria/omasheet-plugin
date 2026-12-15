@@ -312,6 +312,47 @@ function normalizeStats(raw) {
   return out
 }
 
+// The sheet's features, as sheet.py's "traits" gives them, kept to
+// strings of bounded length: they're shown as plain text, never markup.
+function normalizeTraits(raw) {
+  var sections = []
+  var list = Array.isArray(raw) ? raw.slice(0, 40) : []
+  for (var i = 0; i < list.length; i++) {
+    var s = list[i] || {}
+    var features = []
+    var fs = Array.isArray(s.features) ? s.features.slice(0, 80) : []
+    for (var j = 0; j < fs.length; j++) {
+      var f = fs[j] || {}
+      var options = []
+      var os = Array.isArray(f.options) ? f.options.slice(0, 20) : []
+      for (var k = 0; k < os.length; k++) {
+        var o = os[k] || {}
+        options.push({ name: cleanText(o.name, 80), uses: textList(o.uses), text: longText(o.text) })
+      }
+      features.push({ name: cleanText(f.name, 80), source: cleanText(f.source, 60), uses: textList(f.uses),
+                      text: longText(f.text), options: options })
+    }
+    if (features.length > 0) sections.push({ title: cleanText(s.title, 80), features: features })
+  }
+  return sections
+}
+
+function textList(raw) {
+  var out = []
+  var list = Array.isArray(raw) ? raw.slice(0, 6) : []
+  for (var i = 0; i < list.length; i++) {
+    var t = cleanText(list[i], 80)
+    if (t !== "") out.push(t)
+  }
+  return out
+}
+
+// Paragraphs kept apart; control characters other than newlines gone.
+function longText(raw) {
+  return String(raw === undefined || raw === null ? "" : raw).slice(0, 4000)
+    .replace(/[\x00-\x09\x0b-\x1f\x7f]+/g, " ").replace(/\n{3,}/g, "\n\n").trim()
+}
+
 // The numbers to roll with. The Omasheet app keeps its own in extras.app,
 // counting what's carried, feats and items; they're used while they're for
 // the character's level (a level-up here makes them old until the app has

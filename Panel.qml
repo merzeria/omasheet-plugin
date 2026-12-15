@@ -324,6 +324,91 @@ Panel {
     root.moveSelection(delta)
   }
 
+  // ---- The Features tab: what the sheet's Features & Traits say, read
+  // when the tab is shown (a new export shows straight away). Names only,
+  // each opening to its description.
+
+  // id → { pdf, sections, loading, failed }
+  property var traits: ({})
+  // "section/feature" keys of the features that are open.
+  property var openFeatures: ({})
+  property int featureIndex: 0
+
+  function setTraits(id, entry) {
+    var next = {}
+    for (var k in root.traits) next[k] = root.traits[k]
+    var old = next[id] || {}
+    for (var key in entry) old[key] = entry[key]
+    next[id] = old
+    root.traits = next
+  }
+
+  function loadTraits() {
+    var c = root.selectedCharacter
+    if (!c || c.pdf === "") return
+    var entry = root.traits[c.id]
+    // Kept while it's read again, so the list doesn't blink.
+    if (!entry || entry.pdf !== c.pdf) setTraits(c.id, { pdf: c.pdf, sections: [], failed: false })
+    setTraits(c.id, { loading: true })
+    queueJob({ kind: "traits", id: c.id })
+  }
+  onTabChanged: if (tab === "features") loadTraits()
+  onSelectedCharacterChanged: {
+    root.featureIndex = 0
+    settleFeatureIndex()
+    if (tab === "features") loadTraits()
+  }
+  onTraitsChanged: settleFeatureIndex()
+
+  // On a feature, never on a section's title.
+  function settleFeatureIndex() {
+    var rows = featureRows(root.selectedCharacter)
+    if (rows.length === 0) return
+    root.featureIndex = Math.min(root.featureIndex, rows.length - 1)
+    if (rows[root.featureIndex].kind !== "feature") moveFeature(1)
+  }
+
+  // The rows the tab shows, sections and features in order.
+  function featureRows(c) {
+    var entry = c ? root.traits[c.id] : null
+    var out = []
+    var sections = entry && entry.pdf === c.pdf ? entry.sections || [] : []
+    for (var i = 0; i < sections.length; i++) {
+      var s = sections[i]
+      if (s.title) out.push({ kind: "section", title: s.title })
+      for (var j = 0; j < (s.features || []).length; j++)
+        out.push({ kind: "feature", key: i + "/" + j, feature: s.features[j] })
+    }
+    return out
+  }
+
+  function moveFeature(dy) {
+    var rows = featureRows(root.selectedCharacter)
+    var i = root.featureIndex
+    do { i += dy } while (i >= 0 && i < rows.length && rows[i].kind !== "feature")
+    if (i >= 0 && i < rows.length) root.featureIndex = i
+    Qt.callLater(root.revealFeature)
+  }
+
+  // Scrolls the panel so the highlighted feature is in view.
+  function revealFeature() {
+    var item = featureRepeater.itemAt(root.featureIndex)
+    if (!item || !item.visible) return
+    var top = item.mapToItem(mainColumn, 0, 0).y
+    var bottom = top + Math.min(item.height, scroller.height)
+    if (top < scroller.contentY) scroller.contentY = Math.max(0, top - Style.space(8))
+    else if (bottom > scroller.contentY + scroller.height)
+      scroller.contentY = Math.min(scroller.contentHeight - scroller.height, bottom - scroller.height + Style.space(8))
+  }
+
+  function toggleFeature(key) {
+    var next = {}
+    for (var k in root.openFeatures) next[k] = root.openFeatures[k]
+    if (next[key]) delete next[key]
+    else next[key] = true
+    root.openFeatures = next
+  }
+
   // The bar shows the last total for a moment after a roll, then goes back
   // to the bare die. Runs only after a roll.
   Timer {
@@ -678,6 +763,9 @@ Panel {
       root.currentJob = job
       if (job.kind === "stats") {
         sheetProc.command = root.pythonCmd.concat([root.helperPath, "stats", c.pdf])
+      } else if (job.kind === "traits") {
+        job.pdf = c.pdf
+        sheetProc.command = root.pythonCmd.concat([root.helperPath, "traits", c.pdf])
       } else if (job.kind === "plan") {
         setStatus(strings.t("status.planning").arg(c.className || c.name), false)
         sheetProc.command = root.pythonCmd.concat([root.helperPath, "plan", c.pdf,
@@ -733,6 +821,13 @@ Panel {
     try { result = JSON.parse(String(output || "").trim().split("\n").pop()) } catch (e) { result = null }
 
     if (!job) return
+    if (job.kind === "traits") {
+      var ok = !!result && result.ok === true && Array.isArray(result.sections)
+      setTraits(job.id, ok ? { pdf: job.pdf, sections: Chars.normalizeTraits(result.sections), loading: false, failed: false }
+                           : { loading: false, failed: true })
+      Qt.callLater(runNextJob)
+      return
+    }
     if (job.kind === "stats") {
       var owner = characterById(job.id)
       if (owner && result && result.ok && result.stats) {
@@ -881,13 +976,21 @@ Panel {
       blocked: root.editingXpId !== "" || root.addingManual || typedField.activeFocus || partyField.activeFocus || hpField.activeFocus
 
       onMoveRequested: function(dx, dy) {
-        var order = ["dice", "characters", "sheet"]
-        if (dx !== 0) root.tab = order[Math.max(0, Math.min(2, order.indexOf(root.tab) + (dx > 0 ? 1 : -1)))]
+        var order = ["dice", "characters", "sheet", "features"]
+        if (dx !== 0) root.tab = order[Math.max(0, Math.min(order.length - 1, order.indexOf(root.tab) + (dx > 0 ? 1 : -1)))]
+        else if (root.tab === "features") root.moveFeature(dy)
         else if (root.tab !== "dice") root.moveSelection(dy)
       }
       onActivateRequested: {
         if (root.tab === "dice") root.rollPool()
         else if (root.tab === "sheet") hpField.forceActiveFocus()
+        else if (root.tab === "features") {
+          var row = root.featureRows(root.selectedCharacter)[root.featureIndex]
+          if (row && row.kind === "feature") {
+            root.toggleFeature(row.key)
+            Qt.callLater(root.revealFeature)
+          }
+        }
         else if (root.selectedCharacter) root.editingXpId = root.selectedCharacter.id
       }
       onCloseRequested: root.close()
@@ -904,6 +1007,12 @@ Panel {
           else if (t === "x" || t === "X") root.clearPool()
           else if (t === "/") typedField.forceActiveFocus()
           else if (t === "z" || t === "Z") root.rollScores()
+        } else if (root.tab === "features") {
+          var fc = root.selectedCharacter
+          if (!fc) return
+          if (t === "e" || t === "E") root.openInApp(fc.id)
+          else if (t === "[") root.stepCharacter(-1)
+          else if (t === "]") root.stepCharacter(1)
         } else if (root.tab === "sheet") {
           var sc = root.selectedCharacter
           if (!sc) return
@@ -956,7 +1065,8 @@ Panel {
             options: [
               { value: "dice", label: strings.t("tab.dice"), icon: "󱅕" },
               { value: "characters", label: strings.t("tab.characters"), icon: "󰡉" },
-              { value: "sheet", label: strings.t("tab.sheet"), icon: "󰈙" }
+              { value: "sheet", label: strings.t("tab.sheet"), icon: "󰈙" },
+              { value: "features", label: strings.t("tab.features"), icon: "\u{F0EBE}" }
             ]
             onChanged: function(v) { root.tab = v }
           }
@@ -967,7 +1077,6 @@ Panel {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.hasApp && root.tab !== "dice"
             iconText: "\u{F03CC}"
-            text: strings.t("app.open")
             tooltipText: strings.t("app.openTip")
             bordered: true
             foreground: root.fg
@@ -2510,6 +2619,227 @@ Panel {
             width: parent.width
             wrapMode: Text.WordWrap
             text: strings.t("sheet.keys")
+            color: Qt.darker(root.fg, 2)
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+        }
+
+        // =================================================================
+        // Features: their names, each opening to what it does
+        // =================================================================
+        Column {
+          id: featuresTab
+          visible: root.tab === "features"
+          width: parent.width
+          spacing: Style.space(4)
+
+          readonly property var c: root.selectedCharacter
+          readonly property var entry: c ? root.traits[c.id] : null
+          readonly property var rows: root.featureRows(c)
+
+          // ---- Who.
+          Row {
+            visible: !!featuresTab.c
+            spacing: Style.space(2)
+            bottomPadding: Style.space(6)
+
+            PanelActionButton {
+              anchors.verticalCenter: parent.verticalCenter
+              visible: root.characters.length > 1
+              iconText: Commons.I18n.rightToLeft ? "󰅂" : "󰅁"
+              tooltipText: strings.t("sheet.previous")
+              foreground: root.fg
+              fontFamily: root.fontFamily
+              onClicked: root.stepCharacter(-1)
+            }
+            Column {
+              anchors.verticalCenter: parent.verticalCenter
+              PlainText {
+                text: featuresTab.c ? featuresTab.c.name : ""
+                color: root.fg
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.title
+                font.bold: true
+              }
+              PlainText {
+                text: featuresTab.c ? (featuresTab.c.className || strings.t("chars.noClass")) + " · " + strings.t("chars.level").arg(Commons.I18n.formatNumber(Chars.levelOf(featuresTab.c))) : ""
+                color: root.dimFg
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+              }
+            }
+            PanelActionButton {
+              anchors.verticalCenter: parent.verticalCenter
+              visible: root.characters.length > 1
+              iconText: Commons.I18n.rightToLeft ? "󰅁" : "󰅂"
+              tooltipText: strings.t("sheet.next")
+              foreground: root.fg
+              fontFamily: root.fontFamily
+              onClicked: root.stepCharacter(1)
+            }
+          }
+
+          PlainText {
+            visible: featuresTab.rows.length === 0
+            width: parent.width
+            topPadding: Style.space(6)
+            bottomPadding: Style.space(6)
+            wrapMode: Text.WordWrap
+            text: !featuresTab.c ? strings.t("sheet.noCharacter")
+                : featuresTab.c.pdf === "" ? strings.t("features.noSheet")
+                : featuresTab.entry && featuresTab.entry.failed ? strings.t("features.failed")
+                : !featuresTab.entry || featuresTab.entry.loading ? strings.t("features.loading")
+                : strings.t("features.none")
+            color: root.dimFg
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.bodySmall
+          }
+
+          Repeater {
+            id: featureRepeater
+            model: featuresTab.rows
+
+            Column {
+              id: featureRow
+              required property var modelData
+              required property int index
+              readonly property bool isFeature: modelData.kind === "feature"
+              readonly property bool open: isFeature && !!root.openFeatures[modelData.key]
+              readonly property var f: isFeature ? modelData.feature : null
+              width: featuresTab.width
+              spacing: Style.space(2)
+
+              PanelSectionHeader {
+                visible: !featureRow.isFeature
+                width: parent.width
+                topPadding: (featureRow.index === 0 ? 0 : Style.space(8)) + Math.ceil(Style.font.caption * 0.15)
+                text: featureRow.isFeature ? "" : featureRow.modelData.title
+                foreground: root.fg
+                fontFamily: root.fontFamily
+              }
+
+              // The name, with its uses; a click opens or closes it.
+              Rectangle {
+                visible: featureRow.isFeature
+                width: parent.width
+                height: nameLine.implicitHeight + Style.space(10)
+                radius: Math.min(4, Style.cornerRadius)
+                color: featureRow.index === root.featureIndex
+                       ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.10)
+                       : nameArea.containsMouse ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.05) : "transparent"
+
+                Item {
+                  id: nameLine
+                  anchors.left: parent.left
+                  anchors.right: parent.right
+                  anchors.verticalCenter: parent.verticalCenter
+                  anchors.leftMargin: Style.space(6)
+                  anchors.rightMargin: Style.space(6)
+                  implicitHeight: Math.max(featureName.implicitHeight, featureUses.implicitHeight)
+
+                  PlainText {
+                    id: featureName
+                    anchors.left: parent.left
+                    anchors.right: featureUses.left
+                    anchors.rightMargin: Style.space(8)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: (featureRow.open ? "▾  " : "▸  ") + (featureRow.f ? featureRow.f.name || strings.t("features.text") : "")
+                    color: root.fg
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.body
+                    font.bold: featureRow.open
+                    elide: Text.ElideRight
+                  }
+                  PlainText {
+                    id: featureUses
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, parent.width * 0.45)
+                    text: featureRow.f && featureRow.f.uses.length > 0 ? featureRow.f.uses[0] : ""
+                    color: root.dimFg
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                    elide: Text.ElideRight
+                  }
+                }
+
+                MouseArea {
+                  id: nameArea
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: {
+                    root.featureIndex = featureRow.index
+                    root.toggleFeature(featureRow.modelData.key)
+                  }
+                }
+              }
+
+              // What it does, once open.
+              Column {
+                visible: featureRow.open
+                width: parent.width - Style.space(24)
+                x: Style.space(18)
+                spacing: Style.space(4)
+                bottomPadding: Style.space(6)
+
+                PlainText {
+                  visible: text !== ""
+                  width: parent.width
+                  wrapMode: Text.WordWrap
+                  // The first use is beside the name already.
+                  text: featureRow.f ? [featureRow.f.source].concat(featureRow.f.uses.slice(1)).filter(function(x) { return x !== "" }).join(" · ") : ""
+                  color: root.dimFg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                }
+                PlainText {
+                  visible: text !== ""
+                  width: parent.width
+                  wrapMode: Text.WordWrap
+                  text: featureRow.f ? featureRow.f.text : ""
+                  color: root.fg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                  lineHeight: 1.15
+                }
+                Repeater {
+                  model: featureRow.f ? featureRow.f.options : []
+                  Column {
+                    required property var modelData
+                    width: parent.width
+                    spacing: Style.space(2)
+                    PlainText {
+                      width: parent.width
+                      wrapMode: Text.WordWrap
+                      text: modelData.name + (modelData.uses.length > 0 ? "  ·  " + modelData.uses.join(" · ") : "")
+                      color: root.fg
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.bodySmall
+                      font.bold: true
+                    }
+                    PlainText {
+                      visible: text !== ""
+                      width: parent.width
+                      wrapMode: Text.WordWrap
+                      text: modelData.text
+                      color: root.fg
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.bodySmall
+                      lineHeight: 1.15
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          PlainText {
+            width: parent.width
+            topPadding: Style.space(8)
+            wrapMode: Text.WordWrap
+            text: strings.t("features.keys")
             color: Qt.darker(root.fg, 2)
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
