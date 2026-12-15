@@ -348,16 +348,28 @@ Panel {
     if (rows[root.featureIndex].kind !== "feature") moveFeature(1)
   }
 
-  // The rows the tab shows, sections and features in order.
+  // The rows the tab shows, sections and features in order: the sheet's,
+  // less those hidden in the Omasheet app, then the character's own (added
+  // there). A character without a sheet has the app's builder's instead.
   function featureRows(c) {
-    var entry = c ? root.traits[c.id] : null
     var out = []
+    if (!c) return out
+    var entry = root.traits[c.id]
+    var own = Chars.ownFeatures(c)
     var sections = entry && entry.pdf === c.pdf ? entry.sections || [] : []
+    if (c.pdf === "") sections = [{ title: strings.t("features.builder"), features: Chars.builtFeatures(c) }]
+    sections = sections.concat([{ title: strings.t("features.own"), features: own.features, own: true }])
     for (var i = 0; i < sections.length; i++) {
       var s = sections[i]
+      var shown = []
+      for (var j = 0; j < (s.features || []).length; j++) {
+        var f = s.features[j]
+        if (!s.own && f.name !== "" && own.hidden.indexOf(f.name) >= 0) continue
+        shown.push({ kind: "feature", key: (s.own ? "own/" : i + "/") + j, feature: f })
+      }
+      if (shown.length === 0) continue
       if (s.title) out.push({ kind: "section", title: s.title })
-      for (var j = 0; j < (s.features || []).length; j++)
-        out.push({ kind: "feature", key: i + "/" + j, feature: s.features[j] })
+      out = out.concat(shown)
     }
     return out
   }
@@ -370,16 +382,10 @@ Panel {
     Qt.callLater(root.revealFeature)
   }
 
-  // Scrolls the panel so the highlighted feature is in view.
-  function revealFeature() {
-    var item = featureRepeater.itemAt(root.featureIndex)
-    if (!item || !item.visible) return
-    var top = item.mapToItem(mainColumn, 0, 0).y
-    var bottom = top + Math.min(item.height, scroller.height)
-    if (top < scroller.contentY) scroller.contentY = Math.max(0, top - Style.space(8))
-    else if (bottom > scroller.contentY + scroller.height)
-      scroller.contentY = Math.min(scroller.contentHeight - scroller.height, bottom - scroller.height + Style.space(8))
-  }
+  // Scrolls the panel so the highlighted feature is in view. The list is in
+  // the panel's content, built apart from these functions, so it's asked.
+  signal featureRevealRequested()
+  function revealFeature() { root.featureRevealRequested() }
 
   function toggleFeature(key) {
     var next = {}
@@ -2600,6 +2606,23 @@ Panel {
           readonly property var c: root.selectedCharacter
           readonly property var entry: c ? root.traits[c.id] : null
           readonly property var rows: root.featureRows(c)
+
+          Connections {
+            target: root
+            function onFeatureRevealRequested() {
+              var item = featureRepeater.itemAt(root.featureIndex)
+              if (!item || !item.visible) return
+              // A feature just opened is only laid out at the next frame.
+              item.forceLayout()
+              featuresTab.forceLayout()
+              mainColumn.forceLayout()
+              var top = item.mapToItem(mainColumn, 0, 0).y
+              var bottom = top + Math.min(item.height, scroller.height)
+              if (top < scroller.contentY) scroller.contentY = Math.max(0, top - Style.space(8))
+              else if (bottom > scroller.contentY + scroller.height)
+                scroller.contentY = Math.min(scroller.contentHeight - scroller.height, bottom - scroller.height + Style.space(8))
+            }
+          }
 
           // ---- Who.
           Row {

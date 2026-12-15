@@ -29,7 +29,8 @@ character tracker that writes XP and level into each character's PDF sheet.
   species, feats) by name, with how often it can be used; click one, or
   `↑↓` and Enter, to read what it does, choices like trick shots included.
   Read from the sheet each time the tab opens, so a new D&D Beyond export
-  shows straight away.
+  shows straight away. Features added in the Omasheet app are there too, and
+  those hidden in the app are left out.
 - **Characters:** *Add from PDF* reads name, class, level and XP from a sheet.
   Works with the official fillable 5e sheet and D&D Beyond exports. A sheet whose
   XP says "(Milestone)" makes a milestone character, levelled up with the arrow.

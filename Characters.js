@@ -353,6 +353,37 @@ function longText(raw) {
     .replace(/[\x00-\x09\x0b-\x1f\x7f]+/g, " ").replace(/\n{3,}/g, "\n\n").trim()
 }
 
+// What the Omasheet app keeps beside the sheet's features: the character's
+// own (extras.traits: a name, or a name with what it does and how often),
+// and the names of the sheet's that are hidden (extras.hiddenFeatures).
+function ownFeatures(c) {
+  var extras = c && c.extras && typeof c.extras === "object" ? c.extras : {}
+  var features = []
+  var traits = Array.isArray(extras.traits) ? extras.traits.slice(0, 100) : []
+  for (var i = 0; i < traits.length; i++) {
+    var t = traits[i] && typeof traits[i] === "object" ? traits[i] : { name: traits[i] }
+    var name = cleanText(t.name, 80)
+    if (name === "") continue
+    var uses = cleanText(t.uses, 80)
+    features.push({ name: name, source: "", uses: uses !== "" ? [uses] : [], text: longText(t.text), options: [] })
+  }
+  var hidden = []
+  var list = Array.isArray(extras.hiddenFeatures) ? extras.hiddenFeatures.slice(0, 200) : []
+  for (var j = 0; j < list.length; j++) hidden.push(cleanText(list[j], 80))
+  return { features: features, hidden: hidden }
+}
+
+// A character made in the app: the features its builder chose, by name.
+function builtFeatures(c) {
+  var names = c && c.build && Array.isArray(c.build.features) ? c.build.features.slice(0, 60) : []
+  var out = []
+  for (var i = 0; i < names.length; i++) {
+    var name = cleanText(names[i], 80)
+    if (name !== "") out.push({ name: name, source: "", uses: [], text: "", options: [] })
+  }
+  return out
+}
+
 // The numbers to roll with. The Omasheet app keeps its own in extras.app,
 // counting what's carried, feats and items; they're used while they're for
 // the character's level (a level-up here makes them old until the app has

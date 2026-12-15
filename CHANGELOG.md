@@ -15,7 +15,9 @@ way D&D Beyond's export groups them: the class's, the subclass's, the
 species' and the feats'. Click one, or press Enter on it, to read what it
 does, with any choices made within it (a Gunslinger's trick shots, weapon
 masteries) underneath. `omarchy-shell io.github.merzeria.omasheet features`
-opens it.
+opens it. Features added in the Omasheet app come after the sheet's, under
+"The character's own", and those hidden there are left out here too. A
+character without a sheet shows what the app's character builder gave it.
 
 The dice tray is D&D's only: the Monster of the Week mode (2d6 + rating,
 and its switch at the top of the Dice tab) is gone. Any roll can still be

@@ -257,3 +257,18 @@ console.log("resources ok")
   same(C.normalizeTraits(null), [])
   console.log("features ok")
 }
+
+// the app's own features and hidden ones (extras.traits, extras.hiddenFeatures)
+{
+  const c = { extras: {
+    traits: ["Old trait", { name: "Lucky Coin", uses: "1 / Long Rest", text: "Reroll.\n\nOnce." }, { name: "" }, 42, null],
+    hiddenFeatures: ["Tactical Mind", { x: 1 }] } }
+  const own = C.ownFeatures(c)
+  same(own.features.map(f => f.name), ["Old trait", "Lucky Coin", "42"])
+  same([own.features[1].uses, own.features[1].text], [["1 / Long Rest"], "Reroll.\n\nOnce."])
+  same(own.hidden[0], "Tactical Mind")
+  same(C.ownFeatures({}).features, [])
+  same(C.builtFeatures({ build: { features: ["Human: Skillful", "", 7] } }).map(f => f.name), ["Human: Skillful", "7"])
+  same(C.builtFeatures(null), [])
+  console.log("own features ok")
+}

@@ -183,10 +183,12 @@
   "sheet.reload": "Reload from sheet",
   "sheet.reloadTip": "Read the numbers again, after editing the PDF elsewhere",
   "sheet.keys": "↑↓ character · Enter or h hit points · r short rest · l long rest · d hit die · 1–9 use · e app · i initiative · a/s adv/dis",
-  "features.noSheet": "Features and what they do are read from the character's PDF sheet. Link one on the Characters tab.",
+  "features.noSheet": "Features and what they do are read from the character's PDF sheet. Link one on the Characters tab, or add the character's own in the Omasheet app.",
   "features.loading": "Reading the features from the sheet…",
   "features.failed": "The sheet couldn't be read.",
   "features.none": "The sheet's Features & Traits are empty.",
+  "features.own": "The character's own",
+  "features.builder": "From the character builder",
   "features.text": "Notes",
   "features.keys": "↑↓ feature · Enter open or close · [ ] character · e app"
 }
