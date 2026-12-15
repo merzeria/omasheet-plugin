@@ -50,7 +50,7 @@ hit dice, spell slots, every proficient save and skill, passive scores, weapon
 attack bonuses and spell save DC/attack (when the proficiency bonus changes),
 and adds the new features with a link to the wiki page.
 
-*Level up in Omasheet* appears when the separate Omasheet desktop app is
+*Level up in Omasheet* appears when the separate [Omasheet desktop app](https://github.com/merzeria/omasheet) is
 installed, and opens it on the character, for the level-ups with choices: an
 ability increase (carried through to everything it affects) or a feat, the
 subclass and its features, and new spells, written to the sheet at the end.
