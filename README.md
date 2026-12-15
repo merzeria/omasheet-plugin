@@ -30,7 +30,17 @@ omarchy plugin add https://github.com/merzeria/omasheet-plugin.git --enable
 omarchy pkg add python-pypdf   # only needed for writing to PDF sheets
 ```
 
-Update with `omarchy plugin update io.github.merzeria.omasheet`.
+Update with `omarchy plugin update io.github.merzeria.omasheet`, and remove
+it with `omarchy plugin remove io.github.merzeria.omasheet`. Removing it
+leaves your characters and sheets in `~/Documents/Omasheet`; delete that
+folder yourself if you want them gone too.
+
+**What it touches.** The character list in `~/Documents/Omasheet`, and the
+PDF sheets you link to it, which it writes only when you give XP, a level or
+hit points, or press *Write*, keeping the file as it was before each write as
+`<sheet>.pdf.bak`. It reads class tables from the wikis named under
+*Level-ups* only when a level-up needs one, and keeps them in
+`~/.cache/omasheet`. It changes no Omarchy or other configuration.
 
 ## Level-ups
 
