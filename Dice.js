@@ -153,12 +153,7 @@ function breakdown(result) {
 }
 
 // What the roll means at the table, as a translation key, or "".
-function outcome(result, system) {
-  if (system === "motw") {
-    if (result.total >= 10) return "outcome.full"
-    if (result.total >= 7) return "outcome.mixed"
-    return "outcome.miss"
-  }
+function outcome(result) {
   if (result.natural === 20) return "outcome.crit"
   if (result.natural === 1) return "outcome.fumble"
   return ""
@@ -182,17 +177,16 @@ function poolIsEmpty(pool) {
   return true
 }
 
-// Builds the notation the tray rolls. An empty pool rolls the system's
-// default (d20, or 2d6 for Monster of the Week). Advantage and disadvantage
-// apply when the pool holds exactly one d20.
-function poolNotation(pool, modifier, mode, system) {
-  var p = poolIsEmpty(pool) ? (system === "motw" ? { 6: 2 } : { 20: 1 }) : pool
+// Builds the notation the tray rolls. An empty pool rolls a d20. Advantage
+// and disadvantage apply when the pool holds exactly one d20.
+function poolNotation(pool, modifier, mode) {
+  var p = poolIsEmpty(pool) ? { 20: 1 } : pool
   var sides = Object.keys(p).map(function(s) { return parseInt(s, 10) }).sort(function(a, b) { return b - a })
   var terms = []
   for (var i = 0; i < sides.length; i++) {
     var s = sides[i]
     var n = p[s]
-    if (s === 20 && n === 1 && system !== "motw" && (mode === "adv" || mode === "dis"))
+    if (s === 20 && n === 1 && (mode === "adv" || mode === "dis"))
       terms.push("2d20" + (mode === "adv" ? "kh1" : "kl1"))
     else
       terms.push(n + "d" + s)

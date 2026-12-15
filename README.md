@@ -1,7 +1,7 @@
 # Omasheet
 
-A d20 in the [Omarchy](https://omarchy.org) bar: a dice tray for D&D 5e and Monster of the Week, and a
-5e character tracker that writes XP and level into each character's PDF sheet.
+A d20 in the [Omarchy](https://omarchy.org) bar: a dice tray and a D&D 5e
+character tracker that writes XP and level into each character's PDF sheet.
 
 ![The Characters, Sheet and Dice tabs, with made-up characters](preview.png)
 
@@ -12,7 +12,7 @@ A d20 in the [Omarchy](https://omarchy.org) bar: a dice tray for D&D 5e and Mons
   one character list, and each follows the other's changes as they're saved; the
   Sheet tab rolls with the app's numbers, so a weapon added in the app is there.
 - **Dice:** click a die to add it, right click to take one away; modifier,
-  advantage/disadvantage; MotW mode rolls 2d6 + rating with full / mixed / miss.
+  advantage/disadvantage, natural 20s and 1s called out.
   Type any roll: `4d6kh3`, `2d20kl1+5`, `4d6dl1`, `d%`, `1d8+1d6-1`.
 - **Scores:** rolls ability scores, 4d6 drop the lowest, six times, with modifiers.
 - **Sheet:** one character at a time. Hit points (type `7` for damage, which temp

@@ -30,7 +30,6 @@ Panel {
   // ---- Shared state
 
   property string tab: "dice"
-  readonly property string system: setting("system", "5e") === "motw" ? "motw" : "5e"
 
   // ---- Dice state
 
@@ -48,7 +47,7 @@ Panel {
   // The last set of ability scores, shown in place of a single total.
   property var abilityScores: []
   property bool showScores: false
-  readonly property string poolNotation: Dice.poolNotation(pool, modifier, mode, system)
+  readonly property string poolNotation: Dice.poolNotation(pool, modifier, mode)
 
   // ---- Character state
 
@@ -104,24 +103,6 @@ Panel {
     Qt.callLater(function() { if (panel.loadedContent) panel.loadedContent.forceActiveFocus() })
   }
 
-  // Written to shell.json the way the clock keeps its settings, so the
-  // chosen system survives a restart.
-  function persistSettings(values) {
-    var entry = { id: root.moduleName }
-    for (var existing in root.settings) if (existing !== "id") entry[existing] = root.settings[existing]
-    for (var key in values) entry[key] = values[key]
-    root.settings = entry
-    if (root.hostWidget && "settings" in root.hostWidget) root.hostWidget.settings = entry
-    if (root.bar && root.bar.shell && typeof root.bar.shell.updateEntryInline === "function")
-      root.bar.shell.updateEntryInline(root.moduleName, entry)
-  }
-
-  function setSystem(value) {
-    if (value === root.system) return
-    root.mode = "normal"
-    persistSettings({ system: value })
-  }
-
   // ---- Dice
 
   function addDie(sides, delta) {
@@ -137,7 +118,6 @@ Panel {
   }
 
   function toggleMode(value) {
-    if (root.system === "motw") return
     root.mode = root.mode === value ? "normal" : value
   }
 
@@ -162,7 +142,7 @@ Panel {
     }
     root.typedError = ""
     var result = Dice.roll(parsed)
-    var outcome = Dice.outcome(result, root.system)
+    var outcome = Dice.outcome(result)
     root.lastRoll = result
     root.lastOutcome = outcome
     root.lastLabel = label || ""
@@ -1052,7 +1032,7 @@ Panel {
         // ---- Tabs, and the rules the dice follow.
         Item {
           width: parent.width
-          height: Math.max(tabs.implicitHeight, systems.implicitHeight)
+          height: tabs.implicitHeight
 
           ButtonGroup {
             id: tabs
@@ -1075,29 +1055,13 @@ Panel {
             objectName: "openAppButton"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.hasApp && root.tab !== "dice"
+            visible: root.hasApp
             iconText: "\u{F03CC}"
             tooltipText: strings.t("app.openTip")
             bordered: true
             foreground: root.fg
             fontFamily: root.fontFamily
             onClicked: root.openInApp(root.selectedCharacter ? root.selectedCharacter.id : "")
-          }
-
-          ButtonGroup {
-            id: systems
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.tab === "dice"
-            foreground: root.fg
-            fontFamily: root.fontFamily
-            focusable: false
-            value: root.system
-            options: [
-              { value: "5e", label: strings.t("system.5e"), tooltip: strings.t("system.5eTip") },
-              { value: "motw", label: strings.t("system.motw"), tooltip: strings.t("system.motwTip") }
-            ]
-            onChanged: function(v) { root.setSystem(v) }
           }
         }
 
@@ -1179,9 +1143,9 @@ Panel {
                 id: heroTotal
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.lastRoll ? Commons.I18n.formatNumber(root.lastRoll.total) : "󱅕"
-                color: root.lastOutcome === "outcome.crit" || root.lastOutcome === "outcome.full"
+                color: root.lastOutcome === "outcome.crit"
                   ? Commons.Color.accent
-                  : (root.lastOutcome === "outcome.fumble" || root.lastOutcome === "outcome.miss" ? Commons.Color.urgent : root.fg)
+                  : (root.lastOutcome === "outcome.fumble" ? Commons.Color.urgent : root.fg)
                 font.family: root.fontFamily
                 font.pixelSize: 52
                 font.bold: true
@@ -1258,7 +1222,7 @@ Panel {
               PlainText {
                 anchors.verticalCenter: parent.verticalCenter
                 rightPadding: Style.space(4)
-                text: (root.system === "motw" ? strings.t("dice.rating") : strings.t("dice.modifier")).toUpperCase()
+                text: strings.t("dice.modifier").toUpperCase()
                 color: root.dimFg
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
@@ -1299,7 +1263,6 @@ Panel {
               id: modeGroup
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
-              visible: root.system === "5e"
               foreground: root.fg
               fontFamily: root.fontFamily
               fontSize: Style.font.bodySmall

@@ -17,6 +17,10 @@ does, with any choices made within it (a Gunslinger's trick shots, weapon
 masteries) underneath. `omarchy-shell io.github.merzeria.omasheet features`
 opens it.
 
+The dice tray is D&D's only: the Monster of the Week mode (2d6 + rating,
+and its switch at the top of the Dice tab) is gone. Any roll can still be
+typed or built from the dice.
+
 The Omasheet app is a click away: middle click the d20, press `e`, or use
 the *Omasheet* button at the top of the Characters and Sheet tabs. It opens
 on the character you're looking at, or, when the app is already open, its

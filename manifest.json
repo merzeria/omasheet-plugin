@@ -6,7 +6,7 @@
   "author": "merzeria",
   "license": "MIT",
   "homepage": "https://github.com/merzeria/omasheet-plugin",
-  "description": "Dice tray for D&D and Monster of the Week, with a 5e character tracker that writes XP and level into fillable PDF sheets",
+  "description": "Dice tray for D&D 5e, with a character tracker that writes XP and level into fillable PDF sheets",
   "keywords": [
     "dice",
     "dnd",
