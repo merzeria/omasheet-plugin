@@ -1,0 +1,310 @@
+{
+ "version": 1,
+ "characters": [
+  {
+   "id": "brannoc",
+   "name": "Brannoc",
+   "className": "Fighter",
+   "xp": 7200,
+   "milestone": false,
+   "level": 5,
+   "rules": "2014",
+   "sheetLevel": 5,
+   "pdf": "",
+   "hp": {
+    "max": 49,
+    "current": 38,
+    "temp": 5
+   },
+   "stats": {
+    "abilities": {
+     "str": {
+      "score": 17,
+      "mod": 3
+     },
+     "dex": {
+      "score": 13,
+      "mod": 1
+     },
+     "con": {
+      "score": 16,
+      "mod": 3
+     },
+     "int": {
+      "score": 10,
+      "mod": 0
+     },
+     "wis": {
+      "score": 12,
+      "mod": 1
+     },
+     "cha": {
+      "score": 8,
+      "mod": -1
+     }
+    },
+    "saves": {
+     "str": {
+      "value": 6,
+      "prof": 1
+     },
+     "dex": {
+      "value": 1,
+      "prof": 0
+     },
+     "con": {
+      "value": 6,
+      "prof": 1
+     },
+     "int": {
+      "value": 0,
+      "prof": 0
+     },
+     "wis": {
+      "value": 1,
+      "prof": 0
+     },
+     "cha": {
+      "value": -1,
+      "prof": 0
+     }
+    },
+    "skills": {
+     "athletics": {
+      "value": 6,
+      "prof": 1
+     },
+     "perception": {
+      "value": 4,
+      "prof": 1
+     },
+     "intimidation": {
+      "value": 2,
+      "prof": 1
+     }
+    },
+    "weapons": [
+     {
+      "name": "Longsword",
+      "atk": 6,
+      "damage": "1d8+3 slashing"
+     },
+     {
+      "name": "Handaxe",
+      "atk": 6,
+      "damage": "1d6+3 slashing"
+     },
+     {
+      "name": "Heavy Crossbow",
+      "atk": 4,
+      "damage": "1d10+1 piercing"
+     }
+    ],
+    "initiative": 1,
+    "ac": 18,
+    "passive": 14,
+    "speed": "30 ft.",
+    "maxHp": 49
+   }
+  },
+  {
+   "id": "wren",
+   "name": "Wren",
+   "className": "Wizard",
+   "xp": 1100,
+   "milestone": false,
+   "level": 3,
+   "rules": "2024",
+   "sheetLevel": 3,
+   "pdf": "",
+   "hp": {
+    "max": 17,
+    "current": 17,
+    "temp": 0
+   },
+   "stats": {
+    "abilities": {
+     "str": {
+      "score": 8,
+      "mod": -1
+     },
+     "dex": {
+      "score": 14,
+      "mod": 2
+     },
+     "con": {
+      "score": 14,
+      "mod": 2
+     },
+     "int": {
+      "score": 17,
+      "mod": 3
+     },
+     "wis": {
+      "score": 12,
+      "mod": 1
+     },
+     "cha": {
+      "score": 10,
+      "mod": 0
+     }
+    },
+    "saves": {
+     "str": {
+      "value": -1,
+      "prof": 0
+     },
+     "dex": {
+      "value": 2,
+      "prof": 0
+     },
+     "con": {
+      "value": 2,
+      "prof": 0
+     },
+     "int": {
+      "value": 5,
+      "prof": 1
+     },
+     "wis": {
+      "value": 3,
+      "prof": 1
+     },
+     "cha": {
+      "value": 0,
+      "prof": 0
+     }
+    },
+    "skills": {
+     "arcana": {
+      "value": 5,
+      "prof": 1
+     },
+     "history": {
+      "value": 5,
+      "prof": 1
+     },
+     "investigation": {
+      "value": 5,
+      "prof": 1
+     }
+    },
+    "weapons": [
+     {
+      "name": "Dagger",
+      "atk": 4,
+      "damage": "1d4+2 piercing"
+     }
+    ],
+    "initiative": 2,
+    "ac": 12,
+    "passive": 11,
+    "speed": "30 ft.",
+    "maxHp": 17,
+    "spellAtk": 5,
+    "spellDc": 13
+   }
+  },
+  {
+   "id": "isolde",
+   "name": "Isolde",
+   "className": "Rogue",
+   "xp": 0,
+   "milestone": true,
+   "level": 4,
+   "rules": "2014",
+   "sheetLevel": 4,
+   "pdf": "",
+   "hp": {
+    "max": 31,
+    "current": 31,
+    "temp": 0
+   },
+   "stats": {
+    "abilities": {
+     "str": {
+      "score": 10,
+      "mod": 0
+     },
+     "dex": {
+      "score": 18,
+      "mod": 4
+     },
+     "con": {
+      "score": 14,
+      "mod": 2
+     },
+     "int": {
+      "score": 12,
+      "mod": 1
+     },
+     "wis": {
+      "score": 13,
+      "mod": 1
+     },
+     "cha": {
+      "score": 14,
+      "mod": 2
+     }
+    },
+    "saves": {
+     "str": {
+      "value": 0,
+      "prof": 0
+     },
+     "dex": {
+      "value": 6,
+      "prof": 1
+     },
+     "con": {
+      "value": 2,
+      "prof": 0
+     },
+     "int": {
+      "value": 3,
+      "prof": 1
+     },
+     "wis": {
+      "value": 1,
+      "prof": 0
+     },
+     "cha": {
+      "value": 2,
+      "prof": 0
+     }
+    },
+    "skills": {
+     "stealth": {
+      "value": 8,
+      "prof": 2
+     },
+     "acrobatics": {
+      "value": 6,
+      "prof": 1
+     },
+     "perception": {
+      "value": 3,
+      "prof": 1
+     }
+    },
+    "weapons": [
+     {
+      "name": "Rapier",
+      "atk": 6,
+      "damage": "1d8+4 piercing"
+     },
+     {
+      "name": "Shortbow",
+      "atk": 6,
+      "damage": "1d6+4 piercing"
+     }
+    ],
+    "initiative": 4,
+    "ac": 15,
+    "passive": 13,
+    "speed": "30 ft.",
+    "maxHp": 31
+   }
+  }
+ ]
+}

@@ -1,0 +1,83 @@
+#!/bin/bash
+# Makes preview.png: the Characters, Sheet and Dice tabs side by side, filled
+# with the made-up characters in tests/preview-characters.json. The panel runs
+# in a separate Quickshell with HOME pointed at a temporary folder, so the
+# real character list is never read. A small window shows for a few seconds.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+out="${1:-$repo/preview.png}"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/config" "$work/home/.local/share/omasheet" "$work/shots"
+cp "$repo/tests/preview-characters.json" "$work/home/.local/share/omasheet/characters.json"
+for item in "$OMARCHY_PATH"/shell/*; do
+  [[ $(basename "$item") == shell.qml ]] || ln -s "$item" "$work/config/$(basename "$item")"
+done
+cat > "$work/config/shell.qml" <<EOF
+import QtQuick
+import Quickshell
+import qs.Commons
+import qs.Commons as Commons
+ShellRoot {
+  id: root
+  property var panelObj
+  property var content
+  property int step: 0
+  function shot(name) { frame.grabToImage(function(r) { r.saveToFile("$work/shots/" + name + ".png"); console.log("SAVED " + name) }) }
+  FloatingWindow {
+    implicitWidth: 900; implicitHeight: 1400
+    color: "transparent"
+    Rectangle {
+      id: frame
+      readonly property int pad: Style.spacing.popupPadding
+      width: host.width + 2 * pad; height: host.height + 2 * pad
+      color: Commons.Color.popups.background
+      border.color: Commons.Color.popups.border
+      border.width: Math.max(1, Style.space(2))
+      Item { id: host; x: frame.pad; y: frame.pad; width: Style.space(500); height: root.content ? root.content.implicitHeight : 10 }
+    }
+  }
+  Timer {
+    interval: 800; repeat: true; running: true
+    onTriggered: {
+      if (step === 0) {
+        var c = Qt.createComponent("file://$repo/Panel.qml")
+        if (c.status !== Component.Ready) { console.log("ERR " + c.errorString()); Qt.quit(); return }
+        panelObj = c.createObject(host, { visible: false })
+      } else if (step === 1) {
+        // The panel's window only opens beside a real bar, so its content
+        // is built and moved into this window instead.
+        var kp = null
+        for (var i = 0; i < panelObj.data.length; i++) if (panelObj.data[i] && typeof panelObj.data[i].ensureContent === "function") kp = panelObj.data[i]
+        content = kp ? kp.ensureContent() : null
+        if (!content) { console.log("ERR no panel content"); Qt.quit(); return }
+        content.parent = host
+        content.anchors.fill = undefined
+        content.width = host.width
+        content.height = Qt.binding(function() { return content.implicitHeight })
+        panelObj.tab = "characters"
+      } else if (step === 3) { shot("characters")
+      } else if (step === 4) { panelObj.tab = "sheet"; panelObj.selectedIndex = 0
+      } else if (step === 6) { shot("sheet")
+      } else if (step === 7) { panelObj.tab = "dice"; panelObj.rollText("4d6kh3+2")
+      } else if (step === 9) { shot("dice")
+      } else if (step === 11) { Qt.quit() }
+      step++
+    }
+  }
+}
+EOF
+command="export HOME=${work@Q}/home XDG_STATE_HOME=${HOME@Q}/.local/state XDG_CONFIG_HOME=${HOME@Q}/.config OMARCHY_PATH=${OMARCHY_PATH@Q} QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE=; cd ${work@Q}; exec timeout 40 quickshell -p ${work@Q}/config --no-color >${work@Q}/log 2>&1"
+hyprctl dispatch "hl.dsp.exec_cmd($(jq -Rn --arg c "bash -c ${command@Q}" '$c'), { float = true, no_initial_focus = true })" >/dev/null
+for _ in $(seq 1 80); do
+  grep -qE "SAVED dice|ERR" "$work/log" 2>/dev/null && break
+  sleep 0.5
+done
+sleep 1
+if [[ ! -f $work/shots/dice.png ]]; then
+  grep -E "ERR|rror" "$work/log" >&2 || echo "preview: the panel didn't render" >&2
+  exit 1
+fi
+magick "$work"/shots/{characters,sheet,dice}.png -background none -gravity north \
+  -splice 24x0 +append -chop 24x0 -strip -define png:compression-level=9 "$out"
+echo "$out"

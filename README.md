@@ -3,6 +3,8 @@
 A d20 in the [Omarchy](https://omarchy.org) bar: a dice tray for D&D 5e and Monster of the Week, and a
 5e character tracker that writes XP and level into each character's PDF sheet.
 
+![The Characters, Sheet and Dice tabs, with made-up characters](preview.png)
+
 - **Left click** opens the tray, **right click** rolls the tray's current dice.
 - **Dice:** click a die to add it, right click to take one away; modifier,
   advantage/disadvantage; MotW mode rolls 2d6 + rating with full / mixed / miss.
@@ -75,6 +77,7 @@ node tests/models.test.js                  # dice and character logic
 omarchy plugin validate .                  # the manifest
 omarchy agent look plugin .                # the widget, rendered offscreen
 omarchy-shell io.github.merzeria.omasheet toggle   # the panel, on the real bar
+bin/preview                                # remakes preview.png from made-up characters
 ```
 
 - `Dice.js` and `Characters.js` hold the logic, free of QML, so they're
