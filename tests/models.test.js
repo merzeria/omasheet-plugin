@@ -226,3 +226,19 @@ same(C.normalizeCharacter({ id: "y", name: "Y", extras: "nope" }).extras, null)
   same(R.list(null), [])
 }
 console.log("resources ok")
+
+// the app's numbers (extras.app) win while they're for the character's level
+{
+  const sheet = C.normalizeStats({ weapons: [{ name: "Unarmed Strike", atk: 4, damage: "1+2 bludgeoning" }], ac: 14, maxHp: 28 })
+  const app = { level: 3, ac: 15, initiative: 4, weapons: [{ name: "Pistol", atk: 6, damage: "1d10+4 piercing" },
+                { name: "<img src=x>".repeat(10), atk: "9; rm", damage: "x" }] }
+  const c = { sheetLevel: 3, level: 3, stats: sheet, extras: { app: app } }
+  const st = C.statsOf(c)
+  same([st.ac, st.weapons[0].name, st.weapons[0].atk, st.maxHp], [15, "Pistol", 6, 28])
+  assert(st.weapons[1].name.length <= 40)
+  assert.strictEqual(st.weapons[1].atk, null)
+  same(C.statsOf(Object.assign({}, c, { sheetLevel: 4 })).weapons[0].name, "Unarmed Strike")   // old numbers: the sheet's
+  same(C.statsOf({ sheetLevel: 2, extras: { app: { level: 2, ac: 12 } } }).ac, 12)             // no sheet at all
+  assert.strictEqual(C.statsOf({ level: 1 }), null)
+  console.log("app numbers ok")
+}

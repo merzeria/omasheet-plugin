@@ -913,7 +913,7 @@ Panel {
           else if (t === "r" || t === "R") root.shortRest(sc.id)
           else if (t === "d" || t === "D") root.spendHitDie(sc.id)
           else if ("123456789".indexOf(t) >= 0) root.useResourceAt("123456789".indexOf(t))
-          else if (t === "i" || t === "I") root.rollCheck(strings.t("roll.initiative"), sc.stats ? sc.stats.initiative || 0 : 0)
+          else if (t === "i" || t === "I") root.rollCheck(strings.t("roll.initiative"), Chars.statsOf(sc) ? Chars.statsOf(sc).initiative || 0 : 0)
           else if (t === "a" || t === "A") root.mode = root.mode === "adv" ? "normal" : "adv"
           else if (t === "s" || t === "S") root.mode = root.mode === "dis" ? "normal" : "dis"
         } else {
@@ -1886,7 +1886,7 @@ Panel {
           spacing: Style.space(10)
 
           readonly property var c: root.selectedCharacter
-          readonly property var st: c ? c.stats : null
+          readonly property var st: Chars.statsOf(c)
           readonly property var hp: c ? c.hp : null
           readonly property var dice: c ? Res.hitDice(c) : null
           // Not "resources": every item has a property by that name.

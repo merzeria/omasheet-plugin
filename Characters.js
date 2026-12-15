@@ -312,6 +312,24 @@ function normalizeStats(raw) {
   return out
 }
 
+// The numbers to roll with. The Omasheet app keeps its own in extras.app,
+// counting what's carried, feats and items; they're used while they're for
+// the character's level (a level-up here makes them old until the app has
+// seen it), and the sheet's otherwise.
+function statsOf(c) {
+  if (!c) return null
+  var app = c.extras && c.extras.app
+  var level = c.sheetLevel > 0 ? c.sheetLevel : c.level
+  if (app && typeof app === "object" && Number(app.level) === level) {
+    var own = normalizeStats(app)
+    if (own) {
+      own.maxHp = c.stats ? c.stats.maxHp : null
+      return own
+    }
+  }
+  return c.stats || null
+}
+
 // A check's bonus: the sheet's own number, or the ability modifier when the
 // sheet leaves it out.
 function skillBonus(stats, key) {

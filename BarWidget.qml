@@ -65,6 +65,7 @@ BarWidget {
     function dice(): void { if (root.panelItem) { root.panelItem.tab = "dice"; root.open() } }
     function characters(): void { if (root.panelItem) { root.panelItem.tab = "characters"; root.open() } }
     function sheet(): void { if (root.panelItem) { root.panelItem.tab = "sheet"; root.open() } }
+    function app(): void { if (root.panelItem) root.panelItem.openSelectedInApp() }
   }
 
   WidgetButton {

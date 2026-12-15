@@ -15,6 +15,13 @@ the *Omasheet* button at the top of the Characters and Sheet tabs. It opens
 on the character you're looking at, or, when the app is already open, its
 window switches to that character and comes to the front.
 
+The Sheet tab rolls with the app's numbers for a character the app has
+saved: weapons carried in the app (a pistol bought there is on the Sheet
+tab), Armor Class, initiative, saves and skills with feats and magic items.
+They're kept beside the character as `extras.app` and used while they're for
+the character's level; otherwise, as before, the sheet's. `omarchy-shell
+io.github.merzeria.omasheet app` opens the app, for a keybinding.
+
 `sheet.py` follows the app's: on Windows its cache is in
 `%LOCALAPPDATA%\Omasheet\cache`, and making a new sheet works on a drive
 without hard links, such as a FAT USB stick.
