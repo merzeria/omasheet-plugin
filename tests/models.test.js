@@ -459,3 +459,24 @@ console.log("resources ok")
   same(C.mergeStore(base, [a, b, Object.assign({}, d, { xp: 5 })], [a, b]).map(c => c.id + ":" + c.xp), ["a:0", "b:0", "d:5"])
   console.log("merging saves ok")
 }
+
+// pictures: only the app's own files for that character, under the folder
+{
+  const pic = { token: "pictures/gunnar-token-1797427724101.png", full: "pictures/gunnar-full-1797427577302.jpg" }
+  let p = C.picturesOf({ id: "gunnar", build: { picture: pic } }, "/home/a b/Documents/Omasheet")
+  assert.strictEqual(p.token, "file:///home/a%20b/Documents/Omasheet/pictures/gunnar-token-1797427724101.png")
+  assert.strictEqual(p.full, "file:///home/a%20b/Documents/Omasheet/pictures/gunnar-full-1797427577302.jpg")
+  assert.strictEqual(p.portrait, "")
+  p = C.picturesOf({ id: "mira", build: { picture: pic } }, "/d")
+  assert.strictEqual(p.token, ""); assert.strictEqual(p.full, "")
+  for (const bad of ["../gunnar-token-1.png", "/etc/gunnar-token-1.png", "pictures/../gunnar-token-1.png",
+                     "pictures/gunnar-token-1.svg", "pictures/gunnar-full-1.png", "pictures/gunnar-token-1.png?x", "https://x/pictures/gunnar-token-1.png"])
+    assert.strictEqual(C.picturesOf({ id: "gunnar", build: { picture: { token: bad } } }, "/d").token, "", bad)
+  same(C.picturesOf({ id: "gunnar" }, "/d"), { token: "", full: "", portrait: "" })
+  same(C.picturesOf(null, "/d"), { token: "", full: "", portrait: "" })
+  assert.strictEqual(C.picturesOf({ id: "gunnar", build: { picture: pic } }, "").token, "")
+  // the build survives parsing, so the pictures reach the panel
+  const parsed = C.parseStore(JSON.stringify({ version: 1, characters: [{ id: "gunnar", name: "Gunnar", className: "Fighter", sheetLevel: 3, build: { picture: pic } }] }), "/d")
+  assert.strictEqual(C.picturesOf(parsed[0], "/d").token, "file:///d/pictures/gunnar-token-1797427724101.png")
+}
+

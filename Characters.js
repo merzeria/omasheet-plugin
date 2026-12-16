@@ -187,6 +187,28 @@ function absolutePdf(pdf, folder) {
   return folder + "/" + p
 }
 
+// The app keeps a character's pictures in pictures/ beside the list, named
+// after the character; anything else in the store is no picture of theirs.
+var PICTURE_FILE = /^pictures\/([a-z0-9-]{1,40})-(portrait|full|token)-\d{1,16}\.(jpg|png|webp)$/
+
+function pictureUrl(stored, id, kind, folder) {
+  var m = PICTURE_FILE.exec(String(stored || ""))
+  if (!m || m[1] !== id || m[2] !== kind || !folder) return ""
+  return "file://" + folder.split("/").map(encodeURIComponent).join("/") + "/" + m[0]
+}
+
+// File URLs for the round token the app cut from the portrait and for the
+// full picture, each "" when there is none.
+function picturesOf(c, folder) {
+  var picture = c && c.build && c.build.picture && typeof c.build.picture === "object" ? c.build.picture : {}
+  var id = c ? String(c.id || "") : ""
+  return {
+    token: pictureUrl(picture.token, id, "token", folder),
+    full: pictureUrl(picture.full, id, "full", folder),
+    portrait: pictureUrl(picture.portrait, id, "portrait", folder)
+  }
+}
+
 function portablePdf(pdf, folder) {
   var p = String(pdf || "")
   return folder && p.indexOf(folder + "/") === 0 ? p.slice(folder.length + 1) : p

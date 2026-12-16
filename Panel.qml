@@ -1822,11 +1822,20 @@ Panel {
 
                 Item {
                   width: parent.width
-                  height: Math.max(nameColumn.implicitHeight, actions.implicitHeight)
+                  height: Math.max(nameColumn.implicitHeight, actions.implicitHeight, cardPortrait.height)
+
+                  CharacterPortrait {
+                    id: cardPortrait
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: Style.space(36)
+                    pictures: Chars.picturesOf(card.c, root.dataDir)
+                  }
 
                   Column {
                     id: nameColumn
-                    anchors.left: parent.left
+                    anchors.left: cardPortrait.right
+                    anchors.leftMargin: cardPortrait.visible ? Style.space(8) : 0
                     anchors.right: actions.left
                     anchors.rightMargin: Style.space(8)
                     anchors.verticalCenter: parent.verticalCenter
@@ -2328,6 +2337,13 @@ Panel {
                 fontFamily: root.fontFamily
                 onClicked: root.stepCharacter(-1)
               }
+
+              CharacterPortrait {
+                anchors.verticalCenter: parent.verticalCenter
+                size: Style.space(44)
+                pictures: Chars.picturesOf(sheetTab.c, root.dataDir)
+              }
+              Item { width: Style.space(6); height: 1; visible: Chars.picturesOf(sheetTab.c, root.dataDir).token !== "" }
 
               Column {
                 id: whoColumn

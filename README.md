@@ -42,6 +42,9 @@ character tracker that writes XP and level into each character's PDF sheet.
   death saves; `0` rolls one, damage while down is a failure, and healing
   ends them. Conditions and exhaustion show with what they do; `k` switches
   them on or off. Shared with the Omasheet app.
+- **Portraits:** a character given a picture in the Omasheet app shows its
+  round portrait on their card and on the Sheet tab; clicking it opens the
+  full picture in the image viewer.
 - **Characters:** *Add from PDF* reads name, class, level and XP from a sheet.
   Works with the official fillable 5e sheet and D&D Beyond exports. A sheet whose
   XP says "(Milestone)" makes a milestone character, levelled up with the arrow.

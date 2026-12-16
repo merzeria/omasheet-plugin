@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+A character given pictures in the Omasheet app (1.5) shows their round
+portrait on their card and on the Sheet tab; a click opens the full picture
+in the image viewer. Only the app's own picture files for that character, in
+the pictures folder beside the list, are shown.
+
 ## 1.3.5
 
 The class line shows the subclass beside the class: "Fighter (Gunslinger)
