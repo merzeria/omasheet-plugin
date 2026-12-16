@@ -15,6 +15,14 @@ Settings, in a new ⚙ tab:
 They're kept with the widget in the bar's `shell.json`, and `omarchy bar set`
 changes them as well. Nothing changes until a setting does.
 
+Weapon mastery (the 2024 rules): a mastered weapon has a button with its
+mastery on the Sheet tab, whose tooltip says what it does. After an attack
+with one, the mastery is offered: **Vex** gives the next attack Advantage,
+**Graze** deals its damage on a miss, **Topple** shows its saving throw DC,
+and the others say what to do. Masteries come from the Omasheet app, or
+from the sheet ("Rapier (Vex)"). Every weapon the app knows of is listed,
+up to twelve: those carried, those mastered and any the sheet lists.
+
 ## 1.4.0
 
 A character given pictures in the Omasheet app (1.5) shows their round

@@ -38,6 +38,11 @@ character tracker that writes XP and level into each character's PDF sheet.
   `c` casts the highlighted one with its lowest slot. Prepared spells are
   marked as the app (or the sheet) has them, and `v` lists only those. Rests
   bring slots back.
+- **Weapon mastery** (2024 rules): a mastered weapon shows its mastery
+  beside its attack (hover for what it does). After an attack with it the
+  mastery is offered: Vex gives your next attack Advantage, Graze deals its
+  damage on a miss, Topple shows its save DC. Masteries come from the
+  Omasheet app or the sheet ("Rapier (Vex)").
 - **Death saves and conditions:** at 0 hit points the Sheet tab counts
   death saves; `0` rolls one, damage while down is a failure, and healing
   ends them. Conditions and exhaustion show with what they do; `k` switches
