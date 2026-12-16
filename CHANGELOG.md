@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+Making a character sheet on a drive without hard links (FAT, as on many USB
+sticks) no longer leaves a partial PDF behind if copying it into place fails,
+so trying again works.
+
 ## 1.3.0
 
 Characters with several classes, as the Omasheet app now keeps them: the
