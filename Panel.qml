@@ -672,11 +672,20 @@ Panel {
 
   // The list used to be hidden in ~/.local/share/omasheet. It is copied over
   // once, and the old file renamed so nothing goes on reading a stale copy.
-  // The paths are arguments, never part of the script.
+  // The copy goes to a new file of its own first, then into place with a
+  // rename that never replaces anything or follows a link there (mv -n -T);
+  // only once it's there is the old file renamed. The paths are arguments,
+  // never part of the script.
   Process {
     id: moveProc
     command: ["sh", "-c",
-      'mkdir -p "$1" && if [ ! -e "$1/characters.json" ] && [ -e "$2" ]; then cp "$2" "$1/characters.json" && mv "$2" "$2.old"; fi',
+      'mkdir -p -- "$1" || exit 0\n' +
+      'new="$1/characters.json"\n' +
+      '{ [ -e "$new" ] || [ -L "$new" ] || [ ! -f "$2" ]; } && exit 0\n' +
+      'tmp=$(mktemp -- "$1/.characters.XXXXXX") || exit 0\n' +
+      'cp -- "$2" "$tmp" && mv -n -T -- "$tmp" "$new" 2>/dev/null\n' +
+      'if [ -e "$tmp" ]; then rm -f -- "$tmp"; else mv -n -T -- "$2" "$2.old" 2>/dev/null; fi\n' +
+      'exit 0',
       "sh", root.documentsDir, Quickshell.env("HOME") + "/.local/share/omasheet/characters.json"]
     onExited: root.dataDir = root.documentsDir
   }

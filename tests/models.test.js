@@ -433,3 +433,12 @@ console.log("resources ok")
   same(stats.castings, [{ "class": "Wizard", dc: 12, attack: 4 }, { "class": "Sorcerer", dc: 9, attack: 1 }])
   console.log("spells of several classes ok")
 }
+
+// an id from a hand-edited list can't pose as an option
+{
+  const C = load("Characters.js")
+  same(C.normalizeCharacter({ id: "--help", name: "X" }), null)
+  same(C.normalizeCharacter({ id: "-x", name: "X" }), null)
+  same(C.normalizeCharacter({ id: "x-2", name: "X" }).id, "x-2")
+  console.log("ids ok")
+}

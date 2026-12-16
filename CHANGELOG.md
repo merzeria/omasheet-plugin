@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.2
+
+A new character sheet is put in place by a rename that never replaces a
+file, also on drives without hard links. Where even that isn't possible, a
+copy that fails is cleaned up only while the file is still the one it made,
+so nothing another program put there is removed. The one-time move of the
+character list from ~/.local/share/omasheet no longer follows a link at its
+new place, and a character id has to start with a letter or digit.
+
 ## 1.3.1
 
 Making a character sheet on a drive without hard links (FAT, as on many USB

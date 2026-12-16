@@ -121,7 +121,8 @@ function makeId(name, existing) {
 function normalizeCharacter(raw) {
   if (!raw || typeof raw !== "object") return null
   var id = String(raw.id || "")
-  if (!/^[a-z0-9-]{1,40}$/.test(id)) return null
+  // A letter or digit first: the id is handed to omasheet as an argument.
+  if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) return null
   var name = cleanText(raw.name, MAX_NAME)
   if (name === "") return null
   var xp = clampXp(raw.xp)
