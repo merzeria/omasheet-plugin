@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.5
+
+The class line shows the subclass beside the class: "Fighter (Gunslinger)
+· Level 3", or "Fighter 3 (Gunslinger) / Wizard 2" for several classes. The
+Omasheet app now reads a subclass from a D&D Beyond sheet, so a character
+imported from one shows it too.
+
 ## 1.3.4
 
 Writing to a character sheet is atomic. The new sheet and the current one
