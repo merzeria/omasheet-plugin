@@ -23,6 +23,7 @@
   "outcome.fumble": "Natural 1",
   "chars.empty": "Add a character from their 5e PDF sheet (the official fillable one or a D&D Beyond export) and their level stays in step with it.",
   "chars.level": "Level %1",
+  "chars.subclass": "%1 (%2)",
   "chars.xpOf": "%1 / %2 XP",
   "chars.xpMax": "%1 XP",
   "chars.noClass": "Adventurer",

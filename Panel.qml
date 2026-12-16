@@ -204,11 +204,19 @@ Panel {
 
   property var hpDirty: []
 
-  // "Fighter · Level 3", or for several classes "Fighter 3 / Wizard 2".
+  // "Fighter (Gunslinger) · Level 3", or for several classes
+  // "Fighter 3 (Gunslinger) / Wizard 2". The subclass shows once there is one.
+  function withSubclass(name, subclass) {
+    var sub = subclass && subclass.name ? String(subclass.name) : ""
+    return sub ? strings.t("chars.subclass").arg(name).arg(sub) : name
+  }
+
   function classLine(c) {
     if (!c) return ""
-    if (Res.multiclassed(c)) return Res.classText(c)
-    return (c.className || strings.t("chars.noClass")) + " · " + strings.t("chars.level").arg(Commons.I18n.formatNumber(Chars.levelOf(c)))
+    if (Res.multiclassed(c))
+      return Res.classesOf(c).map(function(e) { return root.withSubclass(e.name + " " + e.level, e.subclass) }).join(" / ")
+    return root.withSubclass(c.className || strings.t("chars.noClass"), c.subclass) + " · "
+        + strings.t("chars.level").arg(Commons.I18n.formatNumber(Chars.levelOf(c)))
   }
 
   function applyHp(id, input) {
