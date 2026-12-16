@@ -10,6 +10,10 @@ from each class at its own level. A level-up here goes to the first class,
 and the sheet keeps every class in its class box; taking up a new class is
 done in the app.
 
+The Spells tab shows each casting class's save DC and attack, and with
+several classes only spells of a class that prepares (Cleric, Druid, Wizard,
+Paladin, Artificer) need preparing.
+
 ## 1.2.0
 
 The Sheet tab tracks class resources and hit dice, as the Omasheet app does,

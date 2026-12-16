@@ -418,3 +418,18 @@ console.log("resources ok")
   assert(!R.multiclassed({ className: "Rogue", sheetLevel: 4, build: { classes: [{ name: "Rogue", level: 4 }] } }))
   console.log("several classes ok")
 }
+
+// spells of several classes: own spells keep their class, and the app's
+// numbers carry each casting class's
+{
+  const C = load("Characters.js")
+  const c = { name: "M", className: "Wizard", sheetLevel: 3,
+              build: { classes: [{ name: "Wizard", level: 2 }, { name: "Sorcerer", level: 1 }] },
+              extras: { spellbook: { own: [{ name: "Chromatic Orb", level: 1, "class": "Sorcerer" }] },
+                        app: { level: 3, castings: [{ "class": "Wizard", dc: 12, attack: 4 }, { "class": "Sorcerer", dc: 9, attack: 1 }, { "class": "<b>x</b>", dc: "no" }] } } }
+  const own = C.spellsOf(c, null, {}).find(s => s.name === "Chromatic Orb")
+  same(own["class"], "Sorcerer")
+  const stats = C.statsOf(c)
+  same(stats.castings, [{ "class": "Wizard", dc: 12, attack: 4 }, { "class": "Sorcerer", dc: 9, attack: 1 }])
+  console.log("spells of several classes ok")
+}

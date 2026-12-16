@@ -307,6 +307,14 @@ function normalizeStats(raw) {
   out.passive = smallInt(raw.passive)
   out.spellAtk = smallInt(raw.spellAtk)
   out.spellDc = smallInt(raw.spellDc)
+  // Each casting class's, for a character with several.
+  out.castings = []
+  var cl = Array.isArray(raw.castings) ? raw.castings : []
+  for (var k = 0; k < cl.length && k < 4; k++) {
+    var one = cl[k] || {}
+    if (smallInt(one.dc) !== null)
+      out.castings.push({ "class": cleanText(one["class"], 40), dc: smallInt(one.dc), attack: smallInt(one.attack) || 0 })
+  }
   out.speed = cleanText(raw.speed, 30)
   out.maxHp = smallInt(raw.maxHp)
   return out
@@ -441,7 +449,8 @@ function spellsOf(c, book, texts) {
     var el = Math.floor(Number(e.level))
     if (en === "") continue
     out.push({ name: en, level: el >= 0 && el <= 9 ? el : -1, time: cleanText(e.time, 40), range: cleanText(e.range, 40),
-               duration: cleanText(e.duration, 40), components: cleanText(e.components, 40), own: true })
+               duration: cleanText(e.duration, 40), components: cleanText(e.components, 40), own: true,
+               "class": cleanText(e["class"], 40) })
   }
   // A level not known: from the wiki's "1st-level" or "Level 1" or "cantrip".
   for (var k = 0; k < out.length; k++) {

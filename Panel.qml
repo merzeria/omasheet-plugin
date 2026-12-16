@@ -476,8 +476,18 @@ Panel {
   readonly property bool currentPrepares: !!root.selectedCharacter && Res.preparesSpells(root.selectedCharacter)
   readonly property var currentPrepared: Chars.preparedNames(root.selectedCharacter, root.currentSpells)
 
+  // Whether a spell needs preparing: with several classes, only one cast
+  // through a class that prepares (by its source on the sheet, or the class
+  // it was added for; the first class when nothing says).
+  function needsPreparing(s) {
+    var c = root.selectedCharacter
+    if (!c || !Res.multiclassed(c)) return root.currentPrepares
+    var key = Res.classKey(s["class"] || "") || Res.classKey(c.className)
+    return ["cleric", "druid", "wizard", "paladin", "artificer"].indexOf(key) >= 0
+  }
+
   function spellReady(s) {
-    return !root.currentPrepares || s.level === 0 || Chars.alwaysPrepared(s) || root.currentPrepared.indexOf(s.name.toLowerCase()) >= 0
+    return !root.currentPrepares || !needsPreparing(s) || s.level === 0 || Chars.alwaysPrepared(s) || root.currentPrepared.indexOf(s.name.toLowerCase()) >= 0
   }
 
   // Titles for each level, and the spells under them.
@@ -3336,10 +3346,17 @@ Panel {
                   var c = spellsTab.c
                   if (!c) return ""
                   var line = root.classLine(c)
-                  var cast = root.currentBook && root.currentBook.casting.length > 0 ? root.currentBook.casting[0] : null
-                  var stats = cast ? null : Chars.statsOf(c)
-                  if (cast && cast.dc) line += " · " + strings.t("spells.casting").arg(cast.dc).arg(cast.attack)
-                  else if (stats && typeof stats.spellDc === "number")
+                  // Each casting class's numbers: the sheet's, or the app's.
+                  var casts = root.currentBook && root.currentBook.casting.length > 0 ? root.currentBook.casting : []
+                  var stats = casts.length > 0 ? null : Chars.statsOf(c)
+                  if (stats && stats.castings.length > 1)
+                    casts = stats.castings.map(function(k) { return { "class": k["class"], dc: k.dc, attack: (k.attack >= 0 ? "+" : "") + k.attack } })
+                  var several = casts.length > 1
+                  for (var i = 0; i < casts.length; i++)
+                    if (casts[i].dc)
+                      line += " · " + (several && casts[i]["class"] ? casts[i]["class"] + " " : "")
+                              + strings.t("spells.casting").arg(casts[i].dc).arg(casts[i].attack)
+                  if (casts.length === 0 && stats && typeof stats.spellDc === "number")
                     line += " · " + strings.t("spells.casting").arg(stats.spellDc).arg((stats.spellAtk >= 0 ? "+" : "") + stats.spellAtk)
                   return line
                 }
@@ -3483,7 +3500,7 @@ Panel {
                     text: !spellRow.s ? ""
                         : [Chars.isRitual(spellRow.s) ? strings.t("spells.ritual") : "",
                            Chars.alwaysPrepared(spellRow.s) ? strings.t("spells.alwaysPrepared")
-                           : root.currentPrepares && spellRow.s.level > 0 && !spellRow.ready ? strings.t("spells.notPrepared") : ""]
+                           : root.currentPrepares && root.needsPreparing(spellRow.s) && spellRow.s.level > 0 && !spellRow.ready ? strings.t("spells.notPrepared") : ""]
                           .filter(function(x) { return x !== "" }).join(" · ")
                     color: root.dimFg
                     font.family: root.fontFamily
