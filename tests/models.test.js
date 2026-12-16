@@ -182,7 +182,7 @@ same(C.normalizeCharacter({ id: "y", name: "Y", extras: "nope" }).extras, null)
   same(Object.keys(res), ["Second Wind", "Action Surge", "Grit"])
   same([res["Second Wind"].left, res["Second Wind"].max, res["Second Wind"].recharge], [0, 1, "short"])
   same([res.Grit.max, res.Grit.left], [2, 1])                       // Wisdom +2
-  same(R.hitDice(gunslinger), { die: 10, total: 3, used: 2, left: 1 })
+  same(R.hitDice(gunslinger), { die: 10, total: 3, used: 2, left: 1, text: "3d10" })
 
   // Using one, and nothing past the maximum.
   const after = Object.assign({}, gunslinger, { extras: R.use(gunslinger, "Action Surge", 1) })
@@ -389,4 +389,32 @@ console.log("resources ok")
   same([r.extras.table.exhaustion, r.exhaustion, "deathSaves" in r.extras.table, r.extras.table.conditions], [5, true, false, ["Prone"]])
   assert(!R.rest(Object.assign({}, c, { extras: R.setExhaustion(c, 0) }), true).exhaustion)
   console.log("death saves and conditions ok")
+}
+
+// several classes (Resources.js), as the app keeps them in build.classes
+{
+  const R = load("Resources.js")
+  const c = { className: "Fighter", sheetLevel: 5, level: 5, rules: "2014", subclass: { name: "Eldritch Knight" },
+              build: { classes: [{ name: "Fighter", level: 3 }, { name: "Wizard", level: 2 }, { name: "Wizard", level: 9 }] },
+              extras: { table: { hitDiceUsed: 1 } } }
+  assert(R.multiclassed(c))
+  same(R.classText(c), "Fighter 3 / Wizard 2")
+  // A level-up here raised only the total: the first class takes it.
+  same(R.classText(Object.assign({}, c, { sheetLevel: 6 })), "Fighter 4 / Wizard 2")
+  same(R.hitDice(c), { die: 10, total: 5, used: 1, left: 4, text: "3d10 + 2d6" })
+  same(R.hitDice(Object.assign({}, c, { extras: { table: { hitDiceUsed: 3 } } })).die, 6)
+  // Caster level 1 + 2 = 3: four 1st-level slots and two 2nd.
+  same(R.spellSlots(c).slots.map(s => s.max), [4, 2])
+  const names = R.list(c).map(r => r.name)
+  assert(names.includes("Second Wind") && names.includes("Action Surge"))
+  // Paladin 2 / Sorcerer 3 / Warlock 2: caster level 4, pact slots apart.
+  const p = { className: "Paladin", sheetLevel: 7, rules: "2024",
+              build: { classes: [{ name: "Paladin", level: 2 }, { name: "Sorcerer", level: 3 }, { name: "Warlock", level: 2 }] } }
+  same(R.spellSlots(p).slots.map(s => s.max), [4, 3])
+  same([R.spellSlots(p).pact.max, R.spellSlots(p).pact.level], [2, 1])
+  assert(R.preparesSpells(p))
+  // One class is a list of one.
+  same(R.classesOf({ className: "Rogue", sheetLevel: 4 }).length, 1)
+  assert(!R.multiclassed({ className: "Rogue", sheetLevel: 4, build: { classes: [{ name: "Rogue", level: 4 }] } }))
+  console.log("several classes ok")
 }

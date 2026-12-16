@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Characters with several classes, as the Omasheet app now keeps them: the
+panel shows "Fighter 3 / Wizard 2", hit dice count every class's dice
+("3d10 + 2d6", the largest spent first), spell slots follow the multiclass
+spellcaster table with a warlock's pact slots apart, and resources come
+from each class at its own level. A level-up here goes to the first class,
+and the sheet keeps every class in its class box; taking up a new class is
+done in the app.
+
 ## 1.2.0
 
 The Sheet tab tracks class resources and hit dice, as the Omasheet app does,

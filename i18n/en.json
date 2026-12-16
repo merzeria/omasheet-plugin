@@ -161,7 +161,7 @@
   "sheet.hpPlaceholder": "7 damage, +5 heal, t5 temp, =30 set, max 40",
   "sheet.longRest": "Long rest",
   "sheet.longRestTip": "Full hit points, temporary ones gone, resources and hit dice back",
-  "sheet.hitDice": "Hit dice %1 of %2 (d%3)",
+  "sheet.hitDice": "Hit dice %1 of %2 (%3)",
   "sheet.hitDie": "Hit die",
   "sheet.hitDieTip": "Spend one: roll it with Constitution and heal by it",
   "sheet.shortRest": "Short rest",

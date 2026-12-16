@@ -70,6 +70,54 @@ function classKey(className) {
 
 function rulesOf(c) { return c && c.rules === "2024" ? "2024" : "2014" }
 
+// ---- Several classes, as the Omasheet app keeps them in build.classes:
+// [{name: "Fighter", level: 3, subclass: {name}}, {name: "Wizard", level: 2}].
+// The character's className, subclass and level stay the first class's and
+// the total; when the total moved on without the list (a level-up here),
+// the first class takes the difference, as in the app.
+function classesOf(c) {
+  var total = levelOf(c)
+  var raw = c && c.build && Array.isArray(c.build.classes) ? c.build.classes : []
+  var out = [], sum = 0, seen = {}
+  for (var i = 0; i < raw.length && out.length < 13; i++) {
+    var e = raw[i] || {}
+    var key = classKey(e.name)
+    if (key === "" || seen[key]) continue
+    seen[key] = true
+    var level = Math.max(1, Math.min(20, Math.floor(Number(e.level) || 1)))
+    out.push({ name: String(e.name).slice(0, 40), level: level,
+               subclass: e.subclass && typeof e.subclass === "object" ? e.subclass : null })
+    sum += level
+  }
+  if (out.length < 2)
+    return [{ name: c && c.className || "", level: total, subclass: c && c.subclass || null }]
+  if (c.className) out[0].name = c.className
+  if (c.subclass && typeof c.subclass === "object") out[0].subclass = c.subclass
+  var diff = total - sum
+  var first = Math.max(1, out[0].level + diff)
+  diff -= first - out[0].level
+  out[0].level = first
+  for (var j = out.length - 1; j > 0 && diff < 0; j--) {
+    var give = Math.min(out[j].level - 1, -diff)
+    out[j].level -= give
+    diff += give
+  }
+  return out
+}
+
+function multiclassed(c) { return classesOf(c).length > 1 }
+
+// "Fighter 3 / Wizard 2".
+function classText(c) {
+  return classesOf(c).map(function(e) { return e.name + " " + e.level }).join(" / ")
+}
+
+// The character as though it had only this class, at that class's level.
+function asClass(c, e) {
+  var one = Object.assign({}, c, { className: e.name, sheetLevel: e.level, level: e.level, subclass: e.subclass })
+  return one
+}
+
 function levelOf(c) {
   var n = Number(c && (c.sheetLevel || c.level)) || 1
   return Math.max(1, Math.min(20, Math.floor(n)))
@@ -123,8 +171,7 @@ function rechargeOf(r, level) {
 // The character's resources at their level: the class's, the subclass's,
 // and any added in the app.
 function list(c) {
-  var rules = rulesOf(c), level = levelOf(c), cls = classKey(c && c.className)
-  var subclass = c && c.subclass && c.subclass.name ? c.subclass.name : ""
+  var rules = rulesOf(c), level = levelOf(c)
   var table = tableOf(c), used = table.used && typeof table.used === "object" ? table.used : {}
   var out = [], seen = {}
   function add(r, custom) {
@@ -135,11 +182,19 @@ function list(c) {
     var spent = Math.max(0, Math.min(max, Math.floor(Number(used[name]) || 0)))
     out.push({ name: name, max: max, used: spent, left: max - spent, recharge: rechargeOf(r, level), custom: custom })
   }
-  for (var i = 0; i < RULES.length; i++) {
-    var r = RULES[i]
-    if (r.rules !== "both" && r.rules !== rules) continue
-    if ((r["class"] && r["class"] === cls) || (r.subclass && subclass !== "" && same(r.subclass, subclass))) add(r, false)
+  // Each class's, at that class's level.
+  var classes = classesOf(c)
+  for (var e = 0; e < classes.length; e++) {
+    var cls = classKey(classes[e].name)
+    var subclass = classes[e].subclass && classes[e].subclass.name ? classes[e].subclass.name : ""
+    level = classes[e].level
+    for (var i = 0; i < RULES.length; i++) {
+      var r = RULES[i]
+      if (r.rules !== "both" && r.rules !== rules) continue
+      if ((r["class"] && r["class"] === cls) || (r.subclass && subclass !== "" && same(r.subclass, subclass))) add(r, false)
+    }
   }
+  level = levelOf(c)
   var custom = Array.isArray(table.custom) ? table.custom : []
   for (var j = 0; j < custom.length && j < 20; j++) {
     var own = custom[j] || {}
@@ -155,11 +210,24 @@ function list(c) {
   return out
 }
 
+// Hit dice of every class, spent largest first as in the app: die is the
+// next one to roll, text "3d10 + 2d6".
 function hitDice(c) {
-  var die = HIT_DIE[classKey(c && c.className)] || 0
-  var total = levelOf(c)
+  var all = [], count = {}
+  var classes = classesOf(c)
+  for (var i = 0; i < classes.length; i++) {
+    var d = HIT_DIE[classKey(classes[i].name)] || 0
+    if (d <= 0) continue
+    for (var n = 0; n < classes[i].level; n++) all.push(d)
+    count[d] = (count[d] || 0) + classes[i].level
+  }
+  all.sort(function(a, b) { return b - a })
+  var total = all.length
   var used = Math.max(0, Math.min(total, Math.floor(Number(tableOf(c).hitDiceUsed) || 0)))
-  return { die: die, total: total, used: used, left: total - used }
+  var die = used < total ? all[used] : (all.length ? all[0] : 0)
+  var text = Object.keys(count).map(Number).sort(function(a, b) { return b - a })
+                   .map(function(d) { return count[d] + "d" + d }).join(" + ")
+  return { die: die, total: total, used: used, left: total - used, text: text }
 }
 
 // A copy of the character's extras with the table changed.
@@ -254,8 +322,28 @@ function casterLevel(c) {
   return 0
 }
 
+// With several classes, the Player's Handbook's multiclass caster level:
+// full casters' levels, half a paladin's or ranger's (down), half an
+// artificer's (up), a third of an Eldritch Knight's or Arcane Trickster's.
+function multiclassCasterLevel(c) {
+  var classes = classesOf(c)
+  if (classes.length < 2) return casterLevel(c)
+  var sum = 0
+  for (var i = 0; i < classes.length; i++) {
+    var cls = classKey(classes[i].name), level = classes[i].level
+    var sub = classes[i].subclass && classes[i].subclass.name ? String(classes[i].subclass.name) : ""
+    if (["bard", "cleric", "druid", "sorcerer", "wizard"].indexOf(cls) >= 0) sum += level
+    else if (cls === "artificer") sum += Math.ceil(level / 2)
+    else if (cls === "paladin" || cls === "ranger") sum += Math.floor(level / 2)
+    else if ((cls === "fighter" || cls === "rogue") && /eldritch knight|arcane trickster/i.test(sub)) sum += Math.floor(level / 3)
+  }
+  return sum
+}
+
 function preparesSpells(c) {
-  return ["cleric", "druid", "wizard", "paladin", "artificer"].indexOf(classKey(c && c.className)) >= 0
+  return classesOf(c).some(function(e) {
+    return ["cleric", "druid", "wizard", "paladin", "artificer"].indexOf(classKey(e.name)) >= 0
+  })
 }
 
 // {slots: [{level, max, used, left}], pact: {...} or null}. A sheet's own
@@ -264,7 +352,7 @@ function preparesSpells(c) {
 function spellSlots(c, sheetSlots) {
   var table = tableOf(c)
   var used = table.slotsUsed && typeof table.slotsUsed === "object" && !Array.isArray(table.slotsUsed) ? table.slotsUsed : {}
-  var row = casterLevel(c)
+  var row = multiclassCasterLevel(c)
   var maxes = row > 0 ? FULL_CASTER[Math.min(20, row) - 1] : []
   if (Array.isArray(sheetSlots) && sheetSlots.some(function(n) { return n > 0 })) maxes = sheetSlots
   var slots = []
@@ -275,8 +363,9 @@ function spellSlots(c, sheetSlots) {
     slots.push({ level: i + 1, max: max, used: spent, left: max - spent })
   }
   var pact = null
-  if (classKey(c && c.className) === "warlock") {
-    var level = levelOf(c)
+  var warlock = classesOf(c).filter(function(e) { return classKey(e.name) === "warlock" })[0]
+  if (warlock) {
+    var level = warlock.level
     var pmax = level >= 17 ? 4 : level >= 11 ? 3 : level >= 2 ? 2 : 1
     var pspent = Math.max(0, Math.min(pmax, Math.floor(Number(table.pactUsed) || 0)))
     pact = { level: Math.min(5, Math.ceil(level / 2)), max: pmax, used: pspent, left: pmax - pspent }

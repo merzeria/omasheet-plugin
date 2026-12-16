@@ -204,6 +204,13 @@ Panel {
 
   property var hpDirty: []
 
+  // "Fighter · Level 3", or for several classes "Fighter 3 / Wizard 2".
+  function classLine(c) {
+    if (!c) return ""
+    if (Res.multiclassed(c)) return Res.classText(c)
+    return (c.className || strings.t("chars.noClass")) + " · " + strings.t("chars.level").arg(Commons.I18n.formatNumber(Chars.levelOf(c)))
+  }
+
   function applyHp(id, input) {
     var c = characterById(id)
     if (!c) return false
@@ -937,6 +944,18 @@ Panel {
     return c.milestone ? ["--milestone"] : ["--xp", String(c.xp)]
   }
 
+  // A level-up here goes to the first class: its own levels for the plan,
+  // and for a character with several classes the total and every class for
+  // the sheet. (Another class is the app's to add.)
+  function classSpan(c, total) {
+    var classes = Res.classesOf(c)
+    var gained = total - c.sheetLevel
+    if (classes.length < 2) return { from: c.sheetLevel, to: total, extra: [] }
+    var after = classes.map(function(e, i) { return e.name + " " + (i === 0 ? e.level + gained : e.level) }).join(" / ")
+    return { from: classes[0].level, to: classes[0].level + gained,
+             extra: ["--total", String(total), "--class-text", after] }
+  }
+
   function runNextJob() {
     if (root.jobs.length === 0) return
     if (sheetProc.running) { retryJobs.restart(); return }
@@ -967,23 +986,25 @@ Panel {
         sheetProc.command = root.pythonCmd.concat([root.helperPath, "spellbook", c.pdf])
       } else if (job.kind === "plan") {
         setStatus(strings.t("status.planning").arg(c.className || c.name), false)
+        var span = classSpan(c, job.level)
         sheetProc.command = root.pythonCmd.concat([root.helperPath, "plan", c.pdf,
           "--class", c.className, "--rules", Chars.rulesOf(c),
-          "--from", String(c.sheetLevel), "--to", String(job.level)])
+          "--from", String(span.from), "--to", String(span.to)])
       } else if (job.kind === "levelup") {
         var hp = root.hpChoices[c.id]
+        var levels = classSpan(c, job.level)
         setStatus(strings.t("status.writing").arg(c.name), false)
         sheetProc.command = root.pythonCmd.concat([root.helperPath, "levelup", c.pdf,
           "--class", c.className, "--rules", Chars.rulesOf(c),
-          "--from", String(c.sheetLevel), "--to", String(job.level),
-          "--hp-gain", String(hp ? hp.gain : 0)]).concat(progressArgs(c))
+          "--from", String(levels.from), "--to", String(levels.to),
+          "--hp-gain", String(hp ? hp.gain : 0)]).concat(progressArgs(c)).concat(levels.extra)
         // Gaining hit points raises the current ones as well as the maximum.
         if (c.hp && c.hp.max > 0 && hp)
           sheetProc.command = sheetProc.command.concat(["--hp-current", String(c.hp.current + hp.gain), "--hp-temp", String(c.hp.temp)])
       } else {
         setStatus(strings.t("status.writing").arg(c.name), false)
         sheetProc.command = root.pythonCmd.concat([root.helperPath, "write", c.pdf,
-          "--level", String(job.level), "--class", c.className]).concat(progressArgs(c)).concat(hpArgs(c))
+          "--level", String(job.level), "--class", Res.multiclassed(c) ? Res.classText(c) : c.className]).concat(progressArgs(c)).concat(hpArgs(c))
       }
     }
     sheetProc.running = true
@@ -1769,7 +1790,7 @@ Panel {
                     PlainText {
                       width: parent.width
                       elide: Text.ElideRight
-                      text: (card.c.className || strings.t("chars.noClass")) + " · " + strings.t("chars.level").arg(Commons.I18n.formatNumber(card.level))
+                      text: root.classLine(card.c)
                         + (card.c.pdf === "" ? " · " + strings.t("chars.noSheet") : "")
                       color: root.dimFg
                       font.family: root.fontFamily
@@ -2264,7 +2285,7 @@ Panel {
                   font.bold: true
                 }
                 PlainText {
-                  text: sheetTab.c ? (sheetTab.c.className || strings.t("chars.noClass")) + " · " + strings.t("chars.level").arg(Commons.I18n.formatNumber(Chars.levelOf(sheetTab.c))) : ""
+                  text: sheetTab.c ? root.classLine(sheetTab.c) : ""
                   color: root.dimFg
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.bodySmall
@@ -2441,7 +2462,7 @@ Panel {
                 anchors.rightMargin: Style.space(8)
                 anchors.verticalCenter: parent.verticalCenter
                 text: sheetTab.dice ? strings.t("sheet.hitDice").arg(Commons.I18n.formatNumber(sheetTab.dice.left))
-                                        .arg(Commons.I18n.formatNumber(sheetTab.dice.total)).arg(sheetTab.dice.die) : ""
+                                        .arg(Commons.I18n.formatNumber(sheetTab.dice.total)).arg(sheetTab.dice.text) : ""
                 color: sheetTab.dice && sheetTab.dice.left === 0 ? Commons.Color.urgent : root.dimFg
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.bodySmall
@@ -3075,7 +3096,7 @@ Panel {
                 font.bold: true
               }
               PlainText {
-                text: featuresTab.c ? (featuresTab.c.className || strings.t("chars.noClass")) + " · " + strings.t("chars.level").arg(Commons.I18n.formatNumber(Chars.levelOf(featuresTab.c))) : ""
+                text: featuresTab.c ? root.classLine(featuresTab.c) : ""
                 color: root.dimFg
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.bodySmall
@@ -3314,7 +3335,7 @@ Panel {
                 text: {
                   var c = spellsTab.c
                   if (!c) return ""
-                  var line = (c.className || strings.t("chars.noClass")) + " · " + strings.t("chars.level").arg(Commons.I18n.formatNumber(Chars.levelOf(c)))
+                  var line = root.classLine(c)
                   var cast = root.currentBook && root.currentBook.casting.length > 0 ? root.currentBook.casting[0] : null
                   var stats = cast ? null : Chars.statsOf(c)
                   if (cast && cast.dc) line += " · " + strings.t("spells.casting").arg(cast.dc).arg(cast.attack)
