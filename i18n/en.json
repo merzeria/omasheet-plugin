@@ -256,5 +256,14 @@
   "settings.folder.followApp": "Follow the app",
   "settings.folder.notPath": "Give the whole path to a folder, starting with /.",
   "settings.folder.noList": "That folder has no character list (characters.json).",
-  "settings.failed": "The setting couldn't be saved."
+  "settings.failed": "The setting couldn't be saved.",
+  "roll.attackVex": "%1 attack (Vex: advantage)",
+  "roll.graze": "Graze: %1",
+  "mastery.line": "%1 (%2): %3",
+  "mastery.topple": "Hit a creature: it makes a DC %1 Constitution saving throw or has the Prone condition.",
+  "mastery.vexed": "Vex: your next attack roll has Advantage.",
+  "mastery.vexHit": "Hit: Advantage on the next attack",
+  "mastery.grazeMiss": "Missed: Graze for %1",
+  "mastery.vexCancel": "Not now",
+  "mastery.dismiss": "Close"
 }

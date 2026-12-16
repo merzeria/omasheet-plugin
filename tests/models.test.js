@@ -520,3 +520,23 @@ console.log("resources ok")
   same(C.buttonFace("hp", null, docs), { kind: "die" })
   console.log("settings ok")
 }
+
+// weapon mastery
+{
+  same(C.splitMastery("Rapier (Vex)"), { name: "Rapier", mastery: "Vex" })
+  same(C.splitMastery("Hand Crossbow (Extra)"), { name: "Hand Crossbow (Extra)", mastery: "" })
+  assert.strictEqual(C.masteryName("TOPPLE"), "Topple")
+  assert.strictEqual(C.masteryName("<b>"), "")
+  const st = C.normalizeStats({ weapons: [
+      { name: "Shotgun", atk: 5, damage: "2d8+3 piercing", mastery: "Push", mod: 3 },
+      { name: "Rapier (Vex)", atk: 5, damage: "1d8+3" },
+      { name: "Automatic Rifle", atk: 5, damage: "2d8+3" },
+      { name: "Club", atk: 2, damage: "1d4", mastery: "<img>" }],
+    masteries: [{ weapon: "automatic rifle", mastery: "slow" }] })
+  same(st.weapons.map(w => [w.name, w.mastery]), [["Shotgun", "Push"], ["Rapier", "Vex"], ["Automatic Rifle", "Slow"], ["Club", ""]])
+  assert.strictEqual(st.weapons[0].mod, 3)
+  same([C.attackMode("normal", true), C.attackMode("dis", true), C.attackMode("adv", true), C.attackMode("dis", false)],
+       ["adv", "normal", "adv", "dis"])
+  assert(Object.keys(C.MASTERIES).length === 8)
+  console.log("mastery ok")
+}

@@ -354,10 +354,15 @@ function normalizeStats(raw) {
     if (sk && smallInt(sk.value) !== null) out.skills[key] = { value: smallInt(sk.value), prof: profLevel(sk.prof) }
   }
   var weapons = Array.isArray(raw.weapons) ? raw.weapons : []
-  for (var w = 0; w < weapons.length && out.weapons.length < 8; w++) {
+  for (var w = 0; w < weapons.length && out.weapons.length < 12; w++) {
     var name = cleanText(weapons[w] && weapons[w].name, 40)
     if (name === "") continue
-    out.weapons.push({ name: name, atk: smallInt(weapons[w].atk), damage: cleanText(weapons[w].damage, 40) })
+    var split = splitMastery(name)
+    var weapon = { name: split.name, atk: smallInt(weapons[w].atk), damage: cleanText(weapons[w].damage, 40),
+                   notes: cleanText(weapons[w].notes, 80),
+                   mastery: masteryName(weapons[w].mastery) || split.mastery || masteryFromList(raw.masteries, split.name),
+                   mod: smallInt(weapons[w].mod), dc: smallInt(weapons[w].dc) }
+    out.weapons.push(weapon)
   }
   out.initiative = smallInt(raw.initiative)
   out.ac = smallInt(raw.ac)
@@ -725,4 +730,48 @@ function buttonFace(mode, c, folder) {
              low: c.hp.current <= c.hp.max / 4 }
   }
   return { kind: "die" }
+}
+
+// ---- Weapon mastery (the 2024 rules)
+
+// What each mastery does, in short; the app and the sheet say which weapons
+// a character has mastered.
+var MASTERIES = {
+  Cleave: "Hit a creature with a melee attack: once per turn, make a melee attack with this weapon against a second creature within 5 ft. of the first and within reach. On a hit it takes the weapon's damage, without your ability modifier unless that's negative.",
+  Graze: "Miss a creature: it still takes damage equal to the ability modifier you attacked with, of the weapon's damage type.",
+  Nick: "The extra attack from the Light property can be part of the Attack action instead of a Bonus Action, once per turn.",
+  Push: "Hit a creature: push it up to 10 ft. straight away from you, if it's Large or smaller.",
+  Sap: "Hit a creature: it has Disadvantage on its next attack roll before the start of your next turn.",
+  Slow: "Hit a creature and deal damage: its Speed drops by 10 ft. until the start of your next turn (never more than 10 ft., however many hits).",
+  Topple: "Hit a creature: it makes a Constitution saving throw (DC 8 + the attack's ability modifier + your Proficiency Bonus) or has the Prone condition.",
+  Vex: "Hit a creature and deal damage: you have Advantage on your next attack roll against it before the end of your next turn."
+}
+
+function masteryName(raw) {
+  var text = String(raw === undefined || raw === null ? "" : raw).trim().toLowerCase()
+  for (var k in MASTERIES) if (k.toLowerCase() === text) return k
+  return ""
+}
+
+// "Rapier (Vex)", as a hand-filled sheet often names a weapon.
+function splitMastery(name) {
+  var m = /^(.+?)\s*\((cleave|graze|nick|push|sap|slow|topple|vex)\)\s*$/i.exec(String(name || ""))
+  return m ? { name: m[1], mastery: masteryName(m[2]) } : { name: String(name || ""), mastery: "" }
+}
+
+function masteryFromList(list, weaponName) {
+  if (!Array.isArray(list)) return ""
+  var name = String(weaponName || "").toLowerCase()
+  for (var i = 0; i < list.length && i < 12; i++) {
+    var m = list[i]
+    if (m && String(m.weapon || "").toLowerCase() === name) return masteryName(m.mastery)
+  }
+  return ""
+}
+
+// The roll mode for an attack: Vex's advantage, with the tray's own mode
+// (advantage and disadvantage cancel out).
+function attackMode(mode, vexed) {
+  if (!vexed) return mode
+  return mode === "dis" ? "normal" : "adv"
 }

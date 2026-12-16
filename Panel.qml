@@ -254,9 +254,25 @@ Panel {
     rollText(Dice.checkNotation(bonus, root.mode), label)
   }
 
+  // Weapon mastery: the weapon last attacked with, while its mastery is
+  // offered, and Vex's advantage waiting for the next attack.
+  property var masteryWeapon: null
+  property bool vexed: false
+
   function rollAttack(weapon) {
-    if (!rollText(Dice.checkNotation(weapon.atk || 0, root.mode), strings.t("roll.attack").arg(weapon.name))) return
+    var vex = root.vexed
+    var label = strings.t(vex ? "roll.attackVex" : "roll.attack").arg(weapon.name)
+    if (!rollText(Dice.checkNotation(weapon.atk || 0, Chars.attackMode(root.mode, vex)), label)) return
+    root.vexed = false
     root.critWeapon = root.lastRoll && root.lastRoll.natural === 20 ? weapon.name : ""
+    root.masteryWeapon = weapon.mastery ? weapon : null
+  }
+
+  // Graze: a miss still deals the attack's ability modifier.
+  function graze(weapon) {
+    var n = Math.max(0, weapon.mod || 0)
+    rollText(String(n), strings.t("roll.graze").arg(weapon.name))
+    root.masteryWeapon = null
   }
 
   // After a natural 20 with that weapon, its damage dice are doubled.
@@ -3127,6 +3143,19 @@ Panel {
                   anchors.verticalCenter: parent.verticalCenter
                   spacing: sheetTab.buttonGap
 
+                  // The weapon's mastery: what it does on hover, and a click
+                  // offers it as after an attack.
+                  Button {
+                    visible: !!modelData.mastery
+                    text: modelData.mastery || ""
+                    tooltipText: modelData.mastery ? Chars.MASTERIES[modelData.mastery] : ""
+                    selected: !!root.masteryWeapon && root.masteryWeapon.name === modelData.name
+                    foreground: root.fg
+                    fontFamily: root.fontFamily
+                    fontSize: Style.font.bodySmall
+                    onClicked: root.masteryWeapon = (root.masteryWeapon && root.masteryWeapon.name === modelData.name) ? null : modelData
+                  }
+
                   Button {
                     id: attackButton
                     visible: modelData.atk !== null
@@ -3149,6 +3178,70 @@ Panel {
                     fontSize: Style.font.bodySmall
                     onClicked: root.rollDamage(modelData)
                   }
+                }
+              }
+            }
+
+            // The mastery of the weapon just attacked with: what it does, and
+            // what to do with it once you know whether the attack hit.
+            Column {
+              objectName: "masteryPrompt"
+              width: sheetTab.width
+              spacing: Style.space(4)
+              visible: !!root.masteryWeapon || root.vexed
+
+              PlainText {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: root.masteryWeapon
+                  ? strings.t("mastery.line").arg(root.masteryWeapon.mastery).arg(root.masteryWeapon.name)
+                    .arg(root.masteryWeapon.mastery === "Topple" && root.masteryWeapon.dc !== null
+                         ? strings.t("mastery.topple").arg(root.masteryWeapon.dc)
+                         : Chars.MASTERIES[root.masteryWeapon.mastery])
+                  : strings.t("mastery.vexed")
+                color: root.masteryWeapon ? root.dimFg : Commons.Color.accent
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+              }
+
+              Row {
+                spacing: sheetTab.buttonGap
+
+                Button {
+                  visible: !!root.masteryWeapon && root.masteryWeapon.mastery === "Vex"
+                  text: strings.t("mastery.vexHit")
+                  bordered: true
+                  foreground: root.fg
+                  fontFamily: root.fontFamily
+                  fontSize: Style.font.bodySmall
+                  onClicked: { root.vexed = true; root.masteryWeapon = null }
+                }
+                Button {
+                  visible: !!root.masteryWeapon && root.masteryWeapon.mastery === "Graze"
+                  text: strings.t("mastery.grazeMiss").arg(Math.max(0, root.masteryWeapon ? root.masteryWeapon.mod || 0 : 0))
+                  bordered: true
+                  foreground: root.fg
+                  fontFamily: root.fontFamily
+                  fontSize: Style.font.bodySmall
+                  onClicked: root.graze(root.masteryWeapon)
+                }
+                Button {
+                  visible: root.vexed && !root.masteryWeapon
+                  text: strings.t("mastery.vexCancel")
+                  bordered: true
+                  foreground: root.fg
+                  fontFamily: root.fontFamily
+                  fontSize: Style.font.bodySmall
+                  onClicked: root.vexed = false
+                }
+                Button {
+                  visible: !!root.masteryWeapon
+                  iconText: "󰅖"
+                  tooltipText: strings.t("mastery.dismiss")
+                  foreground: root.fg
+                  fontFamily: root.fontFamily
+                  fontSize: Style.font.bodySmall
+                  onClicked: root.masteryWeapon = null
                 }
               }
             }
