@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.4
+
+Writing to a character sheet is atomic. The new sheet and the current one
+swap places in one step (`renameat2` with `RENAME_EXCHANGE`), so the sheet's
+name never points at nothing or at a half-written file. If the version
+swapped out isn't the one that was read, because the Omasheet app saved in
+between, it's swapped back the same way.
+
+A version of the user's sheet is only ever moved, never deleted: if it can't
+go where it belongs, it's kept beside the sheet as
+`<sheet>.kept-<time>.pdf`. The only file ever removed is the save's own
+staged copy. Drives that can't swap (FAT) move the sheet aside instead, and
+put it back if writing the new one fails.
+
 ## 1.3.3
 
 Writing to a character sheet replaces it only if it still holds the version
