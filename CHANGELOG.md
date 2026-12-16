@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.3
+
+Writing to a character sheet replaces it only if it still holds the version
+that was read. The sheet is moved aside in one step and compared; if another
+program (the Omasheet app) saved it in between, that version goes back and
+nothing is written. If it can't go back because yet another file has
+appeared, it's kept beside the sheet under its own name. The `.bak` backup
+is exactly the version that was replaced.
+
+Saving the character list keeps changes the Omasheet app made after the
+panel read it: the list is read again just before writing, and every
+character this save didn't touch is taken as the app left it.
+
 ## 1.3.2
 
 A new character sheet is put in place by a rename that never replaces a

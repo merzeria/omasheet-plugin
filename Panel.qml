@@ -636,11 +636,22 @@ Panel {
     atomicWrites: true
     onFileChanged: reload()
     onLoaded: {
+      root.storeText = text()
       root.characters = Chars.parseStore(text(), root.dataDir)
       Qt.callLater(root.ensurePlans)
       Qt.callLater(root.ensureStats)
     }
     onLoadFailed: root.characters = []
+  }
+
+  // The same file, read on the spot just before a save, to see whether the
+  // app saved since.
+  FileView {
+    id: storeNow
+    path: root.storePath
+    blockLoading: true
+    watchChanges: false
+    printErrors: false
   }
 
   // The Omasheet app is a separate install; its button shows only when it's
@@ -690,10 +701,27 @@ Panel {
     onExited: root.dataDir = root.documentsDir
   }
 
+  // The file as last read or written here.
+  property string storeText: ""
+
   function save(list) {
+    // The Omasheet app may have saved the list since it was read: read it
+    // again now, and keep the app's changes to everything this save didn't
+    // touch.
+    var base = root.characters
+    var read = root.storeText
+    // A load of the list still under way would drop this write.
+    store.waitForJob()
+    storeNow.reload()
+    storeNow.waitForJob()
+    var now = storeNow.text()
+    if (now !== read && now !== "")
+      list = Chars.mergeStore(base, list, Chars.parseStore(now, root.dataDir))
     root.characters = list
     root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, list.length - 1))
-    store.setText(Chars.serializeStore(list, root.dataDir))
+    var text = Chars.serializeStore(list, root.dataDir)
+    root.storeText = text
+    store.setText(text)
   }
 
   function characterById(id) {

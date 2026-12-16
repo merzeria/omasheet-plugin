@@ -442,3 +442,20 @@ console.log("resources ok")
   same(C.normalizeCharacter({ id: "x-2", name: "X" }).id, "x-2")
   console.log("ids ok")
 }
+
+// saving after the app saved: each side's changes stay
+{
+  const C = load("Characters.js")
+  const a = { id: "a", name: "A", xp: 0 }, b = { id: "b", name: "B", xp: 0 }, d = { id: "d", name: "D", xp: 0 }
+  const base = [a, b, d]
+  // The panel gives A XP and adds E; meanwhile the app levelled B, removed
+  // D and added F.
+  const ours = [Object.assign({}, a, { xp: 300 }), b, d, { id: "e", name: "E", xp: 0 }]
+  const theirs = [a, Object.assign({}, b, { xp: 900 }), { id: "f", name: "F", xp: 0 }]
+  same(C.mergeStore(base, ours, theirs).map(c => c.id + ":" + c.xp), ["a:300", "b:900", "f:0", "e:0"])
+  // The panel removed B, which the app changed meanwhile: B stays, as the app has it.
+  same(C.mergeStore(base, [a, d], theirs).map(c => c.id + ":" + c.xp), ["a:0", "b:900", "f:0"])
+  // The panel changed D, which the app removed meanwhile: D stays, as the panel has it.
+  same(C.mergeStore(base, [a, b, Object.assign({}, d, { xp: 5 })], [a, b]).map(c => c.id + ":" + c.xp), ["a:0", "b:0", "d:5"])
+  console.log("merging saves ok")
+}

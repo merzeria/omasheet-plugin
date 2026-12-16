@@ -207,6 +207,40 @@ function parseStore(text, folder) {
   return out
 }
 
+// The list to save when another program (the Omasheet app) saved the file
+// after it was read: base is the list as read, ours the panel's change of it,
+// theirs the file as it is now. A character the panel changed, added or
+// removed is taken from ours; every other from theirs, so the other
+// program's changes stay. A character one side changed and the other
+// removed is kept, so nothing is lost.
+function mergeStore(base, ours, theirs) {
+  function byId(list) {
+    var m = {}
+    for (var i = 0; i < list.length; i++) m[list[i].id] = list[i]
+    return m
+  }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b) }
+  var b = byId(base), o = byId(ours), t = byId(theirs)
+  var out = [], seen = {}
+  for (var i = 0; i < theirs.length; i++) {
+    var id = theirs[i].id
+    if (id in o && !(id in b)) { out.push(o[id]); seen[id] = true; continue }      // both added it: ours
+    if (id in b && !(id in o)) {                                                       // we removed it
+      if (!same(theirs[i], b[id])) { out.push(theirs[i]); seen[id] = true }           // ...but they changed it
+      continue
+    }
+    out.push(id in o && !same(o[id], b[id]) ? o[id] : theirs[i])
+    seen[id] = true
+  }
+  for (var j = 0; j < ours.length; j++) {
+    var oid = ours[j].id
+    if (seen[oid]) continue
+    // Added here, or changed here while the other removed it.
+    if (!(oid in b) || !same(ours[j], b[oid])) out.push(ours[j])
+  }
+  return out
+}
+
 function serializeStore(characters, folder) {
   var list = characters.map(function(c) { return Object.assign({}, c, { pdf: portablePdf(c.pdf, folder) }) })
   return JSON.stringify({ version: 1, characters: list }, null, 2) + "\n"
