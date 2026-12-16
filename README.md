@@ -51,6 +51,23 @@ character tracker that writes XP and level into each character's PDF sheet.
   Giving XP (`300`, `-50`, `=6500`) or a level works out the level and rewrites
   the sheet's XP, Class & Level and Proficiency Bonus. The file before each
   write is kept as `<sheet>.pdf.bak`.
+- **Settings** (the ⚙ tab):
+  - **Bar button:** the die, the character's round portrait, or their hit
+    points ("23/36", or "23+5/36" with temporary ones), in the warning colour
+    at a quarter or less.
+  - **Opens on:** the tab you left it on, or always Dice, Characters or Sheet.
+  - **Last roll on the bar:** whether a roll's total shows beside the die
+    for a few seconds.
+  - **Characters folder:** follows the Omasheet app, so a folder chosen in
+    its Settings (OneDrive, say), and its sample party, show here too.
+    Without the app it's `~/Documents/Omasheet`. Another folder can be set
+    for the bar alone.
+
+  They're kept with the widget in `~/.config/omarchy/shell.json`, so
+  `omarchy bar set io.github.merzeria.omasheet button portrait` works too
+  (`button`: `die`, `portrait`, `hp`; `openOn`: `last`, `dice`, `characters`,
+  `sheet`; `flash`: `true` or `false` with `--json`; `folder`: a whole path,
+  or `""` to follow the app).
 
 ## Install
 
@@ -61,15 +78,18 @@ omarchy pkg add python-pypdf   # only needed for writing to PDF sheets
 
 Update with `omarchy plugin update io.github.merzeria.omasheet`, and remove
 it with `omarchy plugin remove io.github.merzeria.omasheet`. Removing it
-leaves your characters and sheets in `~/Documents/Omasheet`; delete that
-folder yourself if you want them gone too.
+leaves your characters and sheets in `~/Documents/Omasheet` (or the folder
+the app uses); delete that folder yourself if you want them gone too.
 
-**What it touches.** The character list in `~/Documents/Omasheet`, and the
+**What it touches.** The character list in `~/Documents/Omasheet`, or the
+folder chosen in the Omasheet app or the plugin's settings, and the
 PDF sheets you link to it, which it writes only when you give XP, a level or
 hit points, or press *Write*, keeping the file as it was before each write as
 `<sheet>.pdf.bak`. It reads class tables from the wikis named under
 *Level-ups* only when a level-up needs one, and keeps them in
-`~/.cache/omasheet`. It changes no Omarchy or other configuration.
+`~/.cache/omasheet`. It reads the Omasheet app's settings
+(`~/.config/omasheet/omasheet.ini`) to find the app's folder, and changes no
+configuration but its own settings in the bar's entry for it.
 
 ## Level-ups
 

@@ -26,6 +26,49 @@
     "description": "Roll dice and track character XP",
     "category": "Tools",
     "allowMultiple": false,
-    "defaultSection": "right"
+    "defaultSection": "right",
+    "defaults": {
+      "button": "die",
+      "openOn": "last",
+      "flash": true,
+      "folder": ""
+    },
+    "schema": [
+      {
+        "key": "button",
+        "type": "enum",
+        "label": "Bar button: the die, the character's portrait, or their hit points",
+        "options": [
+          "die",
+          "portrait",
+          "hp"
+        ],
+        "defaultValue": "die"
+      },
+      {
+        "key": "openOn",
+        "type": "enum",
+        "label": "Tab the panel opens on",
+        "options": [
+          "last",
+          "dice",
+          "characters",
+          "sheet"
+        ],
+        "defaultValue": "last"
+      },
+      {
+        "key": "flash",
+        "type": "boolean",
+        "label": "Show the last roll on the bar button",
+        "defaultValue": true
+      },
+      {
+        "key": "folder",
+        "type": "path",
+        "label": "Characters folder (blank follows the Omasheet app)",
+        "defaultValue": ""
+      }
+    ]
   }
 }

@@ -480,3 +480,43 @@ console.log("resources ok")
   assert.strictEqual(C.picturesOf(parsed[0], "/d").token, "file:///d/pictures/gunnar-token-1797427724101.png")
 }
 
+
+// the plugin's settings
+{
+  const d = C.readSettings(undefined)
+  same([d.button, d.openOn, d.flash, d.folder], ["die", "last", true, ""])
+  const s = C.readSettings({ button: "portrait", openOn: "sheet", flash: false, folder: "/home/a/OneDrive/Omasheet/" })
+  same([s.button, s.openOn, s.flash, s.folder], ["portrait", "sheet", false, "/home/a/OneDrive/Omasheet"])
+  const odd = C.readSettings({ button: "<b>", openOn: "spellbook", flash: "false", folder: "relative/path" })
+  same([odd.button, odd.openOn, odd.flash, odd.folder], ["die", "last", false, ""])
+  for (const bad of ["/home/a/../etc", "/a/..", "/a\nb".replace("\\n", "\n"), "~/x", ""]) assert.strictEqual(C.cleanFolder(bad), "", bad)
+
+  // The app's settings file, as Qt writes it.
+  const ini = '[General]\nfolder=/not/this\n\n[data]\nfolder="/home/x/OneDrive/Bj\u00f8rn \u00c6r\u00f8, \\"Zo\u00eb\\"; 100% ok\\\\here"\nsample=true\n\n[ui]\nmouseMode=true\n'
+  const app = C.parseAppSettings(ini)
+  assert.strictEqual(app.folder, '/home/x/OneDrive/Bj\u00f8rn \u00c6r\u00f8, "Zo\u00eb"; 100% ok\\here')
+  assert.strictEqual(app.sample, true)
+  same(C.parseAppSettings("[data]\nfolder=/plain/Omasheet\n"), { folder: "/plain/Omasheet", sample: false })
+  same(C.parseAppSettings("[data]\nfolder=/old\\x00f8\n").folder, "/old\u00f8")
+  same(C.parseAppSettings(""), { folder: "", sample: false })
+  same(C.parseAppSettings("[data]\nfolder=../../etc\n").folder, "")
+
+  // Where the characters are.
+  const docs = "/home/a/Documents/Omasheet", home = "/home/a/.local/share"
+  assert.strictEqual(C.dataFolderFor(d, { folder: "", sample: false }, docs, home), docs)
+  assert.strictEqual(C.dataFolderFor(d, { folder: "/home/a/OneDrive/Omasheet", sample: false }, docs, home), "/home/a/OneDrive/Omasheet")
+  assert.strictEqual(C.dataFolderFor(d, { folder: "/home/a/OneDrive/Omasheet", sample: true }, docs, home), home + "/omasheet/sample")
+  assert.strictEqual(C.dataFolderFor({ folder: "/mnt/table" }, { folder: "/x", sample: true }, docs, home), "/mnt/table")
+
+  // What the bar button shows.
+  const hollis = { id: "hollis", hp: { current: 30, max: 36, temp: 0 },
+                   build: { picture: { token: "pictures/hollis-token-1797430776407.png" } } }
+  same(C.buttonFace("die", hollis, docs), { kind: "die" })
+  same(C.buttonFace("portrait", hollis, docs), { kind: "portrait", url: "file://" + docs + "/pictures/hollis-token-1797430776407.png" })
+  same(C.buttonFace("hp", hollis, docs), { kind: "hp", text: "30/36", low: false })
+  same(C.buttonFace("hp", { hp: { current: 9, max: 36, temp: 5 } }, docs), { kind: "hp", text: "9+5/36", low: true })
+  same(C.buttonFace("portrait", { id: "mira", hp: { current: 1, max: 1 } }, docs), { kind: "die" })   // no picture
+  same(C.buttonFace("hp", { hp: { current: 0, max: 0 } }, docs), { kind: "die" })                     // hit points unknown
+  same(C.buttonFace("hp", null, docs), { kind: "die" })
+  console.log("settings ok")
+}

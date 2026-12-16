@@ -31,6 +31,44 @@ Panel {
 
   property string tab: "dice"
 
+  // The plugin's settings, kept with the widget in the bar's shell.json;
+  // the Settings tab changes them through `omarchy bar set`.
+  readonly property var opts: Chars.readSettings(root.settings)
+  function setOption(key, value) {
+    var args = ["omarchy", "bar", "set", root.moduleName, key, typeof value === "string" ? value : JSON.stringify(value)]
+    if (typeof value !== "string") args.push("--json")
+    optionProc.command = args
+    optionProc.running = true
+  }
+  // A folder typed in Settings: used only if it's a whole path to a folder
+  // that has a character list, so a typo never empties the bar.
+  property string folderError: ""
+  function useFolder(text) {
+    var folder = Chars.cleanFolder(String(text || "").trim())
+    root.folderError = ""
+    if (folder === "") { root.folderError = strings.t("settings.folder.notPath"); return }
+    folderCheck.command = ["test", "-f", folder + "/characters.json"]
+    folderCheck.folder = folder
+    folderCheck.running = true
+  }
+  Process {
+    id: folderCheck
+    property string folder: ""
+    onExited: function(exitCode) {
+      if (exitCode === 0) {
+        root.setOption("folder", folder)
+        folderField.text = ""
+      }
+      else root.folderError = strings.t("settings.folder.noList")
+    }
+  }
+  Process {
+    id: optionProc
+    onExited: function(exitCode) {
+      if (exitCode !== 0) root.setStatus(strings.t("settings.failed"), true)
+    }
+  }
+
   // ---- Dice state
 
   readonly property var dieGlyphs: ({ 4: "󱅐", 6: "󱅑", 8: "󱅒", 10: "󱅓", 12: "󱅔", 20: "󱅕", 100: "󰝮" })
@@ -51,10 +89,37 @@ Panel {
 
   // ---- Character state
 
-  // The list lives in Documents/Omasheet, beside the sheets the app makes,
-  // where it is easy to find, back up or copy to another computer. Empty
-  // until the folder is known and any old list has moved in.
-  property string dataDir: ""
+  // The list lives beside the sheets the app makes: in the folder chosen in
+  // the Omasheet app (or its sample party), a folder set in this plugin's
+  // settings, or else Documents/Omasheet. Empty until Documents is known and
+  // any old list has moved in.
+  property bool documentsReady: false
+  readonly property string dataDir: documentsReady
+    ? Chars.dataFolderFor(root.opts, root.appSettings, root.documentsDir, root.dataHome) : ""
+  // Another folder: nothing read from the last one may be saved into it, so
+  // the list starts empty until the new one is read, and hit points still
+  // waiting to go into a sheet are dropped.
+  onDataDirChanged: {
+    root.characters = []
+    root.storeText = ""
+    root.hpDirty = []
+    hpWriteTimer.stop()
+    root.selectedIndex = 0
+  }
+  readonly property string dataHome: Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")
+  readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
+  // The app's settings: the folder chosen there, and whether it's on its
+  // sample party. Followed live, so the bar moves with the app.
+  property var appSettings: ({ folder: "", sample: false })
+  FileView {
+    id: appIni
+    path: root.configHome + "/omasheet/omasheet.ini"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.appSettings = Chars.parseAppSettings(text())
+    onLoadFailed: root.appSettings = { folder: "", sample: false }
+  }
   readonly property string storePath: dataDir === "" ? "" : dataDir + "/characters.json"
   // The interpreter that runs sheet.py, isolated from the user's Python
   // environment.
@@ -78,6 +143,8 @@ Panel {
 
   function open() {
     appCheck.running = true
+    if (root.opts.openOn !== "last") root.tab = root.opts.openOn
+    appIni.reload()
     root.controller.show()
   }
 
@@ -706,7 +773,7 @@ Panel {
       'if [ -e "$tmp" ]; then rm -f -- "$tmp"; else mv -n -T -- "$2" "$2.old" 2>/dev/null; fi\n' +
       'exit 0',
       "sh", root.documentsDir, Quickshell.env("HOME") + "/.local/share/omasheet/characters.json"]
-    onExited: root.dataDir = root.documentsDir
+    onExited: root.documentsReady = true
   }
 
   // The file as last read or written here.
@@ -1260,10 +1327,10 @@ Panel {
       anchors.fill: parent
       implicitHeight: mainColumn.implicitHeight
       // Typing into a field leaves the keys to the field.
-      blocked: root.editingXpId !== "" || root.addingManual || typedField.activeFocus || partyField.activeFocus || hpField.activeFocus
+      blocked: root.editingXpId !== "" || root.addingManual || typedField.activeFocus || partyField.activeFocus || hpField.activeFocus || folderField.activeFocus
 
       onMoveRequested: function(dx, dy) {
-        var order = ["dice", "characters", "sheet", "features", "spells"]
+        var order = ["dice", "characters", "sheet", "features", "spells", "settings"]
         if (dx !== 0) root.tab = order[Math.max(0, Math.min(order.length - 1, order.indexOf(root.tab) + (dx > 0 ? 1 : -1)))]
         else if (root.tab === "features") root.moveFeature(dy)
         else if (root.tab === "spells") root.moveSpell(dy)
@@ -1371,7 +1438,8 @@ Panel {
               { value: "characters", label: strings.t("tab.characters"), icon: "󰡉" },
               { value: "sheet", label: strings.t("tab.sheet"), icon: "󰈙" },
               { value: "features", label: strings.t("tab.features"), icon: "\u{F0EBE}" },
-              { value: "spells", label: strings.t("tab.spells"), icon: "\u{F1844}" }
+              { value: "spells", label: strings.t("tab.spells"), icon: "\u{F1844}" },
+              { value: "settings", label: strings.t("tab.settings"), icon: "\u{F0493}" }
             ].map(function(o) {
               return root.tab === o.value ? o : { value: o.value, label: "", icon: o.icon, tooltip: o.label }
             })
@@ -3681,6 +3749,132 @@ Panel {
             color: Qt.darker(root.fg, 2)
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
+          }
+        }
+
+        // =================================================================
+        // Settings
+        // =================================================================
+        Column {
+          id: settingsTab
+          objectName: "settingsTab"
+          visible: root.tab === "settings"
+          width: parent.width
+          spacing: Style.space(14)
+
+          SettingRow {
+            foreground: root.fg
+            fontFamily: root.fontFamily
+            onPicked: function(key, value) { root.setOption(key, value) }
+            label: strings.t("settings.button")
+            key: "button"
+            value: root.opts.button
+            options: [
+              { value: "die", label: strings.t("settings.button.die") },
+              { value: "portrait", label: strings.t("settings.button.portrait") },
+              { value: "hp", label: strings.t("settings.button.hp") }
+            ]
+          }
+          SettingRow {
+            foreground: root.fg
+            fontFamily: root.fontFamily
+            onPicked: function(key, value) { root.setOption(key, value) }
+            label: strings.t("settings.openOn")
+            key: "openOn"
+            value: root.opts.openOn
+            options: [
+              { value: "last", label: strings.t("settings.openOn.last") },
+              { value: "dice", label: strings.t("tab.dice") },
+              { value: "characters", label: strings.t("tab.characters") },
+              { value: "sheet", label: strings.t("tab.sheet") }
+            ]
+          }
+          SettingRow {
+            foreground: root.fg
+            fontFamily: root.fontFamily
+            onPicked: function(key, value) { root.setOption(key, value) }
+            label: strings.t("settings.flash")
+            key: "flash"
+            boolean: true
+            value: root.opts.flash
+            options: [
+              { value: true, label: strings.t("settings.on") },
+              { value: false, label: strings.t("settings.off") }
+            ]
+          }
+
+          // Where the characters are.
+          Column {
+            width: parent.width
+            spacing: Style.space(6)
+            PlainText {
+              text: strings.t("settings.folder")
+              color: root.fg
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.body
+            }
+            PlainText {
+              objectName: "settingsFolderNow"
+              width: parent.width
+              text: root.dataDir
+              elide: Text.ElideMiddle
+              color: root.fg
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.bodySmall
+            }
+            PlainText {
+              width: parent.width
+              wrapMode: Text.WordWrap
+              text: root.opts.folder !== "" ? strings.t("settings.folder.own")
+                    : root.appSettings.sample ? strings.t("settings.folder.sample")
+                    : strings.t("settings.folder.app")
+              color: root.dimFg
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+            Row {
+              width: parent.width
+              spacing: Style.space(6)
+              TextField {
+                id: folderField
+                objectName: "settingsFolderField"
+                width: parent.width - useFolder.width - followApp.width - parent.spacing * 2
+                placeholderText: strings.t("settings.folder.placeholder")
+                foreground: root.fg
+                font.family: root.fontFamily
+                onAccepted: root.useFolder(text)
+                Keys.onEscapePressed: function(event) { text = ""; root.focusKeys() }
+              }
+              Button {
+                id: useFolder
+                anchors.verticalCenter: parent.verticalCenter
+                text: strings.t("settings.folder.use")
+                bordered: true
+                foreground: root.fg
+                fontFamily: root.fontFamily
+                onClicked: root.useFolder(folderField.text)
+              }
+              Button {
+                id: followApp
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.opts.folder !== ""
+                width: visible ? implicitWidth : 0
+                text: strings.t("settings.folder.followApp")
+                bordered: true
+                foreground: root.fg
+                fontFamily: root.fontFamily
+                onClicked: root.setOption("folder", "")
+              }
+            }
+            PlainText {
+              width: parent.width
+              visible: root.folderError !== ""
+              wrapMode: Text.WordWrap
+              text: root.folderError
+              color: root.bar ? root.bar.urgent : Commons.Color.urgent
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
           }
         }
       }

@@ -642,3 +642,87 @@ function applyHpInput(text, hp) {
 function longRest(hp) {
   return { max: hp.max, current: hp.max, temp: 0 }
 }
+
+// ---- The plugin's settings
+
+// Each setting, its choices and default. They live with the widget in the
+// bar's shell.json (`omarchy bar set io.github.merzeria.omasheet <key> <value>`);
+// the defaults are how the plugin behaved before it had settings.
+var BUTTON_SHOWS = ["die", "portrait", "hp"]
+var OPENS_ON = ["last", "dice", "characters", "sheet"]
+
+function readSettings(raw) {
+  var s = raw && typeof raw === "object" ? raw : {}
+  return {
+    button: BUTTON_SHOWS.indexOf(s.button) >= 0 ? s.button : "die",
+    openOn: OPENS_ON.indexOf(s.openOn) >= 0 ? s.openOn : "last",
+    flash: s.flash !== false && s.flash !== "false",
+    folder: cleanFolder(s.folder)
+  }
+}
+
+// A folder named in a setting or the app's settings: a whole path from the
+// root, one line, never climbing out with "..".
+function cleanFolder(value) {
+  var p = String(value === undefined || value === null ? "" : value).replace(/\/+$/, "")
+  if (p.length === 0 || p.length > MAX_PATH || p.charAt(0) !== "/") return ""
+  if (/[\u0000-\u001f\u007f]/.test(p) || /(^|\/)\.\.(\/|$)/.test(p)) return ""
+  return p
+}
+
+// The Omasheet app's own settings file (Qt's ini format): the folder chosen
+// in its Settings, and whether it's on the sample party.
+function parseAppSettings(text) {
+  var out = { folder: "", sample: false }
+  var section = ""
+  String(text || "").split(/\r?\n/).forEach(function(line) {
+    var header = /^\s*\[(.*)\]\s*$/.exec(line)
+    if (header) { section = header[1]; return }
+    var m = /^\s*([^=]+?)\s*=(.*)$/.exec(line)
+    if (!m || section !== "data") return
+    var value = iniValue(m[2])
+    if (m[1] === "folder") out.folder = cleanFolder(value)
+    if (m[1] === "sample") out.sample = value === "true"
+  })
+  return out
+}
+
+// A value as Qt writes it: quoted when it holds a comma or semicolon, with
+// backslash escapes for quotes, backslashes and other characters.
+function iniValue(raw) {
+  var v = String(raw).trim()
+  if (v.length >= 2 && v.charAt(0) === "\"" && v.charAt(v.length - 1) === "\"") v = v.slice(1, -1)
+  return v.replace(/\\(x[0-9a-fA-F]{1,4}|.)/g, function(all, e) {
+    if (e.charAt(0) === "x" && e.length > 1) return String.fromCharCode(parseInt(e.slice(1), 16))
+    if (e === "n") return "\n"
+    if (e === "t") return "\t"
+    if (e === "r") return "\r"
+    if (e === "0") return "\u0000"
+    return e
+  })
+}
+
+// Where the characters are: a folder set for the plugin, else the app's
+// (its sample party while it's on that), else Documents/Omasheet.
+function dataFolderFor(settings, app, documentsDir, dataHome) {
+  if (settings.folder) return settings.folder
+  if (app.sample && dataHome) return dataHome + "/omasheet/sample"
+  if (app.folder) return app.folder
+  return documentsDir
+}
+
+// What the bar button shows for a character: "portrait" with their token,
+// "hp" with "23/36" (low when a quarter or less is left), else the die.
+function buttonFace(mode, c, folder) {
+  if (!c) return { kind: "die" }
+  if (mode === "portrait") {
+    var token = picturesOf(c, folder).token
+    if (token) return { kind: "portrait", url: token }
+  }
+  if (mode === "hp" && c.hp && c.hp.max > 0) {
+    var temp = Math.max(0, c.hp.temp || 0)
+    return { kind: "hp", text: Math.max(0, c.hp.current) + (temp > 0 ? "+" + temp : "") + "/" + c.hp.max,
+             low: c.hp.current <= c.hp.max / 4 }
+  }
+  return { kind: "die" }
+}

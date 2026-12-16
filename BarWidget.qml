@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "Characters.js" as Chars
 
 // A d20 in the bar. Left click opens the tray, right click rolls the tray's
 // current dice straight away, and the result shows beside the die for a
@@ -15,6 +16,14 @@ BarWidget {
   readonly property var panelItem: panelLoader.item
   readonly property string flashText: panelItem ? panelItem.flashText : ""
   readonly property var lastRoll: panelItem ? panelItem.lastRoll : null
+  readonly property var opts: Chars.readSettings(root.settings)
+  // The die, or the character's portrait or hit points (the bar button
+  // setting); a roll's result shows with the die for a few seconds either way.
+  readonly property bool flashing: opts.flash && flashText !== "" && !root.vertical
+  readonly property var face: panelItem ? Chars.buttonFace(opts.button, panelItem.selectedCharacter, panelItem.dataDir)
+                                        : ({ kind: "die" })
+  readonly property bool showPortrait: face.kind === "portrait" && !flashing
+  readonly property bool showHp: face.kind === "hp" && !flashing && !root.vertical
 
   // Shape contract for the bar's summon/hide/toggle routing.
   readonly property bool opened: panelItem ? panelItem.opened === true : false
@@ -74,7 +83,14 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.flashText !== "" && !root.vertical ? "󱅕 " + root.flashText : "󱅕"
+    text: root.flashing ? "󱅕 " + root.flashText
+          : root.showHp ? "󰋑 " + root.face.text
+          : root.showPortrait ? "" : "󱅕"
+    // Low on hit points: the bar's warning colour.
+    active: root.showHp && root.face.low
+    fixedWidth: root.showPortrait ? Style.bar.iconSlot : -1
+    // An empty label would hide the button; the portrait is its content.
+    hasVisualContent: text !== "" || root.showPortrait
     tooltipText: root.lastRoll
       ? strings.t("tooltipLast").arg(root.lastRoll.notation).arg(Commons.I18n.formatNumber(root.lastRoll.total))
       : strings.t("tooltip")
@@ -82,6 +98,15 @@ BarWidget {
       if (mouseButton === Qt.RightButton) { if (root.panelItem) root.panelItem.rollPool() }
       else if (mouseButton === Qt.MiddleButton) { if (root.panelItem) root.panelItem.openSelectedInApp() }
       else root.togglePanel()
+    }
+
+    // The character's round portrait, in the die's place.
+    CharacterPortrait {
+      visible: root.showPortrait
+      anchors.centerIn: parent
+      size: Math.round(Style.bar.iconSlot * 0.8)
+      // No full picture here, so its click stays off and reaches the button.
+      pictures: ({ token: root.showPortrait ? root.face.url : "", full: "", portrait: "" })
     }
   }
 }

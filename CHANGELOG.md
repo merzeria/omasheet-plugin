@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.0
+
+Settings, in a new ⚙ tab:
+
+- **Bar button:** the die (as before), the character's round portrait, or
+  their hit points, turning to the warning colour at a quarter or less.
+- **Opens on:** the last tab (as before), or always Dice, Characters or Sheet.
+- **Last roll on the bar:** on (as before) or off.
+- **Characters folder:** the bar now follows the Omasheet app's folder,
+  so a folder chosen in the app's Settings, and its sample party, show here
+  too. A folder can also be set for the bar alone.
+
+They're kept with the widget in the bar's `shell.json`, and `omarchy bar set`
+changes them as well. Nothing changes until a setting does.
+
 ## 1.4.0
 
 A character given pictures in the Omasheet app (1.5) shows their round
