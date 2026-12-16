@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 Characters with several classes, as the Omasheet app now keeps them: the
 panel shows "Fighter 3 / Wizard 2", hit dice count every class's dice
