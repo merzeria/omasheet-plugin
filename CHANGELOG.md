@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 A character given pictures in the Omasheet app (1.5) shows their round
 portrait on their card and on the Sheet tab; a click opens the full picture
 in the image viewer. Only the app's own picture files for that character, in
 the pictures folder beside the list, are shown.
+
+If the portrait doesn't show after updating, restart the shell
+(`omarchy restart shell`) or log out and back in: a panel that was already
+open keeps the plugin's old code until then.
 
 ## 1.3.5
 
