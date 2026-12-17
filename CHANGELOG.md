@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0
 
 - Guns: shots left in a weapon with Reload, counted on each attack and
   reloaded with a click; burst fire spends ten; a Gunslinger's firearm
