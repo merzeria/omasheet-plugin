@@ -323,12 +323,78 @@ Panel {
   }
 
   function rollAttack(weapon) {
+    var c = root.selectedCharacter
+    // A gun that's empty, out of ammunition or misfired doesn't fire.
+    var why = Res.canFire(c, weapon, 1)
+    if (why !== "") {
+      root.setStatus(root.gunText(why, weapon), true)
+      return
+    }
     var vex = root.vexed
     var label = strings.t(vex ? "roll.attackVex" : "roll.attack").arg(weapon.name)
     if (!rollText(Dice.checkNotation(weapon.atk || 0, Chars.attackMode(root.mode, vex)), label)) return
     root.vexed = false
-    root.critWeapon = root.lastRoll && root.lastRoll.natural === 20 ? weapon.name : ""
-    root.masteryWeapon = weapon.mastery ? weapon : null
+    var natural = root.lastRoll ? root.lastRoll.natural : 0
+    var extras = Res.fire(c, weapon, 1)
+    if (Res.misfires(weapon, natural)) {
+      extras = Res.setMisfired(Object.assign({}, c, { extras: extras || c.extras }), weapon, true)
+      root.critWeapon = ""
+      root.masteryWeapon = null
+      root.setStatus(strings.t("gun.misfire").arg(weapon.name).arg(8 + weapon.misfire), true)
+    } else {
+      root.critWeapon = natural === 20 ? weapon.name : ""
+      root.masteryWeapon = weapon.mastery ? weapon : null
+    }
+    if (extras) save(Chars.replaceCharacter(root.characters, c.id, { extras: extras }))
+  }
+
+  function gunText(why, weapon) {
+    if (why === "misfired") return strings.t("gun.misfired").arg(weapon.name)
+    if (why === "out") return strings.t("gun.out").arg(weapon.name).arg(strings.t("ammo." + weapon.ammo))
+    return strings.t("gun.empty").arg(weapon.name)
+  }
+
+  // Burst fire: ten shots into a 10-foot cube, and the damage for each
+  // creature there that fails its save.
+  function burstFire(weapon) {
+    var c = root.selectedCharacter
+    var why = Res.canFire(c, weapon, 10)
+    if (why !== "") {
+      root.setStatus(why === "empty" ? strings.t("gun.burstEmpty").arg(weapon.name) : root.gunText(why, weapon), true)
+      return
+    }
+    var notation = Dice.damageNotation(weapon.damage)
+    if (notation === "" || !rollText(notation, strings.t("roll.burst").arg(weapon.name))) return
+    root.critWeapon = ""
+    root.masteryWeapon = null
+    var extras = Res.fire(c, weapon, 10)
+    if (extras) save(Chars.replaceCharacter(root.characters, c.id, { extras: extras }))
+  }
+
+  function reloadWeapon(weapon) {
+    var c = root.selectedCharacter
+    if (!c) return
+    var extras = Res.reload(c, weapon)
+    if (extras) {
+      save(Chars.replaceCharacter(root.characters, c.id, { extras: extras }))
+      root.setStatus(strings.t("gun.reloaded").arg(weapon.name), false)
+    } else if (Res.shotsLeft(c, weapon) >= weapon.shots) {
+      root.setStatus(strings.t("gun.full").arg(weapon.name), false)
+    } else {
+      root.setStatus(strings.t("gun.noAmmo").arg(weapon.name).arg(strings.t("ammo." + weapon.ammo)), true)
+    }
+  }
+
+  function repairWeapon(weapon) {
+    var c = root.selectedCharacter
+    if (!c) return
+    save(Chars.replaceCharacter(root.characters, c.id, { extras: Res.setMisfired(c, weapon, false) }))
+    root.setStatus(strings.t("gun.repaired").arg(weapon.name), false)
+  }
+
+  function changeAmmo(kind, delta) {
+    var c = root.selectedCharacter
+    if (c) save(Chars.replaceCharacter(root.characters, c.id, { extras: Res.setAmmo(c, kind, Res.ammoOf(c, kind) + delta) }))
   }
 
   // Graze: a miss still deals the attack's ability modifier.
@@ -3222,15 +3288,41 @@ Panel {
                     onClicked: root.masteryWeapon = (root.masteryWeapon && root.masteryWeapon.name === modelData.name) ? null : modelData
                   }
 
+                  // Shots left in a weapon with Reload; a click reloads it.
                   Button {
-                    id: attackButton
-                    visible: modelData.atk !== null
-                    text: strings.t("sheet.toHit").arg(sheetTab.sign(modelData.atk || 0))
+                    visible: modelData.shots > 0
+                    iconText: "󰑓"
+                    text: Commons.I18n.formatNumber(Res.shotsLeft(sheetTab.c, modelData)) + "/" + Commons.I18n.formatNumber(modelData.shots)
+                    tooltipText: strings.t("gun.reloadTip")
+                    foreground: Res.shotsLeft(sheetTab.c, modelData) === 0 ? Commons.Color.accent : root.dimFg
+                    fontFamily: root.fontFamily
+                    fontSize: Style.font.bodySmall
+                    onClicked: root.reloadWeapon(modelData)
+                  }
+
+                  Button {
+                    visible: modelData.burst === true && !Res.misfired(sheetTab.c, modelData)
+                    text: strings.t("gun.burst")
+                    tooltipText: strings.t("gun.burstTip")
                     bordered: true
                     foreground: root.fg
                     fontFamily: root.fontFamily
                     fontSize: Style.font.bodySmall
-                    onClicked: root.rollAttack(modelData)
+                    onClicked: root.burstFire(modelData)
+                  }
+
+                  Button {
+                    id: attackButton
+                    readonly property bool misfired: Res.misfired(sheetTab.c, modelData)
+                    visible: modelData.atk !== null
+                    text: misfired ? strings.t("gun.repair") : strings.t("sheet.toHit").arg(sheetTab.sign(modelData.atk || 0))
+                    tooltipText: misfired ? strings.t("gun.repairTip").arg(8 + (modelData.misfire || 0)) : ""
+                    selected: misfired
+                    bordered: true
+                    foreground: misfired ? Commons.Color.accent : root.fg
+                    fontFamily: root.fontFamily
+                    fontSize: Style.font.bodySmall
+                    onClicked: misfired ? root.repairWeapon(modelData) : root.rollAttack(modelData)
                   }
 
                   Button {
@@ -3243,6 +3335,60 @@ Panel {
                     fontFamily: root.fontFamily
                     fontSize: Style.font.bodySmall
                     onClicked: root.rollDamage(modelData)
+                  }
+                }
+              }
+            }
+
+            // Ammunition carried, when the table counts it: one line for each
+            // kind the character's weapons use.
+            Repeater {
+              model: sheetTab.c && Res.countsAmmo(sheetTab.c) && sheetTab.st
+                ? sheetTab.st.weapons.map(function(w) { return w.ammo }).filter(function(k, i, all) { return k !== "" && all.indexOf(k) === i })
+                : []
+
+              Item {
+                required property string modelData
+                width: sheetTab.width
+                height: ammoButtons.implicitHeight
+
+                PlainText {
+                  anchors.left: parent.left
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: strings.t("ammo.left").arg(Commons.I18n.formatNumber(Res.ammoOf(sheetTab.c, modelData))).arg(strings.t("ammo." + modelData))
+                  color: Res.ammoOf(sheetTab.c, modelData) === 0 ? Commons.Color.accent : root.dimFg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                }
+
+                Row {
+                  id: ammoButtons
+                  anchors.right: parent.right
+                  spacing: sheetTab.buttonGap
+
+                  Button {
+                    text: "−"
+                    tooltipText: strings.t("ammo.less")
+                    foreground: root.fg
+                    fontFamily: root.fontFamily
+                    fontSize: Style.font.bodySmall
+                    onClicked: root.changeAmmo(modelData, -1)
+                  }
+                  Button {
+                    text: "+"
+                    tooltipText: strings.t("ammo.more")
+                    foreground: root.fg
+                    fontFamily: root.fontFamily
+                    fontSize: Style.font.bodySmall
+                    onClicked: root.changeAmmo(modelData, 1)
+                  }
+                  Button {
+                    text: "+10"
+                    tooltipText: strings.t("ammo.moreTen")
+                    foreground: root.fg
+                    fontFamily: root.fontFamily
+                    fontSize: Style.font.bodySmall
+                    onClicked: root.changeAmmo(modelData, 10)
                   }
                 }
               }

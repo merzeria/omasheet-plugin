@@ -362,6 +362,11 @@ function normalizeStats(raw) {
                    notes: cleanText(weapons[w].notes, 80),
                    mastery: masteryName(weapons[w].mastery) || split.mastery || masteryFromList(raw.masteries, split.name),
                    mod: smallInt(weapons[w].mod), dc: smallInt(weapons[w].dc) }
+    var use = weaponUse(weapon.name, weapon.notes, weapons[w])
+    weapon.shots = use.shots
+    weapon.burst = use.burst
+    weapon.misfire = use.misfire
+    weapon.ammo = use.ammo
     out.weapons.push(weapon)
   }
   out.initiative = smallInt(raw.initiative)
@@ -569,6 +574,46 @@ function builtFeatures(c) {
     if (name !== "") out.push({ name: name, source: "", uses: [], text: "", options: [] })
   }
   return out
+}
+
+// What a weapon fires and how often before it's reloaded, from what the app
+// says or else from the weapon's notes as a sheet writes them: "Reload (15
+// shots)" and "Burst Fire" (the Dungeon Master's Guide's modern guns),
+// "Reload 4" and "Misfire 1" (the Gunslinger's), and "Ammunition".
+var AMMO_KINDS = ["bullets", "arrows", "bolts", "slingBullets", "needles", "cells"]
+
+function ammoKindFor(name, notes, ammunition) {
+  var n = String(name || "").toLowerCase()
+  if (/laser|antimatter/.test(n)) return "cells"
+  if (/crossbow/.test(n)) return "bolts"
+  if (/\bbow\b|shortbow|longbow/.test(n)) return "arrows"
+  if (/\bsling\b/.test(n)) return "slingBullets"
+  if (/blowgun/.test(n)) return "needles"
+  if (/pistol|rifle|musket|shotgun|revolver|pepperbox|blunderbuss|bad news|mortar|firearm/.test(n)
+      || /\bfirearm\b/i.test(String(notes || ""))) return ammunition ? "bullets" : ""
+  return ""
+}
+
+function weaponUse(name, notes, raw) {
+  var text = String(notes || "")
+  raw = raw && typeof raw === "object" ? raw : {}
+  var shots = Number(raw.shots)
+  if (!(shots > 0)) {
+    var m = /\breload\s*\(?\s*(\d{1,3})(?:\s*shots?)?\s*\)?/i.exec(text)
+    shots = m ? Number(m[1]) : 0
+  }
+  var misfire = Number(raw.misfire)
+  if (!(misfire > 0)) {
+    var f = /\bmisfire\s*\(?\s*(\d)\b/i.exec(text)
+    misfire = f ? Number(f[1]) : 0
+  }
+  var ammunition = /\bammunition\b/i.test(text) || shots > 0 || AMMO_KINDS.indexOf(raw.ammo) >= 0
+  return {
+    shots: Math.max(0, Math.min(100, Math.round(shots) || 0)),
+    burst: raw.burst === true || /\bburst fire\b/i.test(text),
+    misfire: Math.max(0, Math.min(5, Math.round(misfire) || 0)),
+    ammo: AMMO_KINDS.indexOf(raw.ammo) >= 0 ? raw.ammo : ammoKindFor(name, text, ammunition)
+  }
 }
 
 // The numbers to roll with. The Omasheet app keeps its own in extras.app,

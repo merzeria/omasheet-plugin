@@ -547,3 +547,70 @@ console.log("resources ok")
   assert(Object.keys(C.MASTERIES).length === 8)
   console.log("mastery ok")
 }
+
+// Guns: what a weapon fires and how often (Characters.js), and the shots,
+// misfires and ammunition the table counts (Resources.js).
+{
+  const C = load("Characters.js"), R = load("Resources.js")
+  const use = (name, notes, raw) => C.weaponUse(name, notes, raw)
+  same(use("Semiautomatic Pistol", "Vex · Ammunition (50/150), Reload (15 shots), Firearm"),
+       { shots: 15, burst: false, misfire: 0, ammo: "bullets" })
+  same(use("Automatic Rifle", "Ammunition (80/240), Burst Fire, Reload (30 shots), Two-Handed"),
+       { shots: 30, burst: true, misfire: 0, ammo: "bullets" })
+  same(use("Pepperbox", "Ammunition (80/320), Reload 6, Misfire 2, Firearm"), { shots: 6, burst: false, misfire: 2, ammo: "bullets" })
+  same(use("Pistol", "Ammunition (30/90), Loading, Firearm"), { shots: 0, burst: false, misfire: 0, ammo: "bullets" })
+  same(use("Longbow", "Ammunition (150/600), Heavy, Two-Handed"), { shots: 0, burst: false, misfire: 0, ammo: "arrows" })
+  same(use("Light Crossbow", "Ammunition, Loading"), { shots: 0, burst: false, misfire: 0, ammo: "bolts" })
+  same(use("Laser Rifle", "Reload (30 shots)"), { shots: 30, burst: false, misfire: 0, ammo: "cells" })
+  same(use("Longsword", "Versatile (1d10)"), { shots: 0, burst: false, misfire: 0, ammo: "" })
+  same(use("Hand Cannon", "", { shots: 4, misfire: 1, burst: false, ammo: "bullets" }), { shots: 4, burst: false, misfire: 1, ammo: "bullets" })
+  same(use("x", "Reload (9999 shots)", { shots: -3, ammo: "<b>" }).shots, 100)
+  assert.strictEqual(use("x", "", { ammo: "<b>" }).ammo, "")
+  // Through the stats as the app hands them over.
+  const st = C.normalizeStats({ weapons: [{ name: "Shotgun", atk: 5, damage: "2d8+3", notes: "Push · Ammunition, Reload (2 shots)" }] })
+  same([st.weapons[0].shots, st.weapons[0].ammo], [2, "bullets"])
+
+  const shotgun = { name: "Shotgun", shots: 2, burst: false, misfire: 0, ammo: "bullets" }
+  const rifle = { name: "Automatic Rifle", shots: 30, burst: true, misfire: 0, ammo: "bullets" }
+  const bow = { name: "Longbow", shots: 0, burst: false, misfire: 0, ammo: "arrows" }
+  const pepper = { name: "Pepperbox", shots: 6, burst: false, misfire: 2, ammo: "bullets" }
+  let c = { equipment: {}, extras: {} }
+  const apply = (extras) => { assert(extras, "a change"); c = Object.assign({}, c, { extras: extras }) }
+
+  // A loaded gun fires its shots, then must be reloaded.
+  assert.strictEqual(R.shotsLeft(c, shotgun), 2)
+  apply(R.fire(c, shotgun, 1)); apply(R.fire(c, shotgun, 1))
+  assert.strictEqual(R.shotsLeft(c, shotgun), 0)
+  assert.strictEqual(R.canFire(c, shotgun, 1), "empty")
+  assert.strictEqual(R.fire(c, shotgun, 1), null)
+  apply(R.reload(c, shotgun))
+  assert.strictEqual(R.shotsLeft(c, shotgun), 2)
+  assert.strictEqual(R.reload(c, shotgun), null)          // already full
+  // Burst fire takes ten.
+  apply(R.fire(c, rifle, 10))
+  assert.strictEqual(R.shotsLeft(c, rifle), 20)
+  // Without counting, a bow never runs out, and firing it changes nothing.
+  assert.strictEqual(R.canFire(c, bow, 1), "")
+  assert.strictEqual(R.fire(c, bow, 1), null)
+  // Counting: the bow spends arrows; a reload takes from the bullets.
+  c = Object.assign({}, c, { equipment: { countAmmo: true } })
+  assert.strictEqual(R.canFire(c, bow, 1), "out")
+  apply(R.setAmmo(c, "arrows", 2))
+  apply(R.fire(c, bow, 1))
+  assert.strictEqual(R.ammoOf(c, "arrows"), 1)
+  apply(R.fire(c, shotgun, 2))
+  apply(R.setAmmo(c, "bullets", 1))
+  apply(R.reload(c, shotgun))
+  same([R.shotsLeft(c, shotgun), R.ammoOf(c, "bullets")], [1, 0])   // only one bullet to load
+  assert.strictEqual(R.reload(c, shotgun), null)                      // and none left
+  // A misfire stops the gun until it's repaired.
+  assert(R.misfires(pepper, 2) && R.misfires(pepper, 1) && !R.misfires(pepper, 3) && !R.misfires(shotgun, 1))
+  apply(R.setMisfired(c, pepper, true))
+  assert.strictEqual(R.canFire(c, pepper, 1), "misfired")
+  apply(R.setMisfired(c, pepper, false))
+  assert.strictEqual(R.canFire(c, pepper, 1), "")
+  // What other characters' tables hold is not touched, nor is what's odd.
+  assert.strictEqual(R.shotsLeft({ extras: { table: { shots: { Shotgun: "x" } } } }, shotgun), 2)
+  assert.strictEqual(R.shotsLeft({ extras: { table: { shots: { Shotgun: 99 } } } }, shotgun), 2)
+  console.log("guns ok")
+}

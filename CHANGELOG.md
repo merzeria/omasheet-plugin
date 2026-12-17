@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Guns: shots left in a weapon with Reload, counted on each attack and
+  reloaded with a click; burst fire spends ten; a Gunslinger's firearm
+  misfires on its Misfire score and waits to be repaired.
+- Ammunition is counted only when the Omasheet app's *Count ammunition*
+  switch is on, off by default: bullets, arrows, bolts and the rest, spent
+  by attacks and reloads, with − / + / +10 on the Sheet tab.
+
 ## 1.5.1
 
 A change of characters folder (in the Omasheet app or the plugin's

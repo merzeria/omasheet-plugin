@@ -518,3 +518,99 @@ function spendHitDie(c) {
     notation: "1d" + dice.die + (con > 0 ? "+" + con : con < 0 ? String(con) : "")
   }
 }
+
+// ---------------------------------------------------------------- guns
+
+// Shots left before a weapon with Reload must be reloaded: what the table
+// last counted, or a full load.
+function shotsLeft(c, weapon) {
+  if (!weapon || !(weapon.shots > 0)) return 0
+  var shots = tableOf(c).shots
+  var n = shots && typeof shots === "object" ? Number(shots[weapon.name]) : NaN
+  return isFinite(n) && n >= 0 ? Math.min(weapon.shots, Math.floor(n)) : weapon.shots
+}
+
+// Counting ammunition is a table's choice, made in the Omasheet app; many
+// play without it. Reloading is counted either way.
+function countsAmmo(c) { return !!(c && c.equipment && c.equipment.countAmmo === true) }
+
+function ammoOf(c, kind) {
+  var ammo = tableOf(c).ammo
+  var n = ammo && typeof ammo === "object" ? Number(ammo[kind]) : NaN
+  return isFinite(n) && n > 0 ? Math.min(9999, Math.floor(n)) : 0
+}
+
+function setAmmo(c, kind, n) {
+  return withTable(c, function(t) {
+    var ammo = t.ammo && typeof t.ammo === "object" ? t.ammo : {}
+    ammo[kind] = Math.max(0, Math.min(9999, Math.floor(Number(n) || 0)))
+    t.ammo = ammo
+  })
+}
+
+// Whether the weapon can fire `count` shots now, and if not, why:
+// "misfired", "empty" (reload first) or "out" (no ammunition left).
+function canFire(c, weapon, count) {
+  if (!weapon) return "empty"
+  if (misfired(c, weapon)) return "misfired"
+  if (weapon.shots > 0) return shotsLeft(c, weapon) >= count ? "" : "empty"
+  if (countsAmmo(c) && weapon.ammo && ammoOf(c, weapon.ammo) < count) return "out"
+  return ""
+}
+
+// Firing: a loaded weapon spends its shots, one without Reload spends
+// ammunition when the table counts it. Null when it can't fire that many.
+function fire(c, weapon, count) {
+  if (canFire(c, weapon, count) !== "") return null
+  if (weapon.shots > 0) {
+    var left = shotsLeft(c, weapon) - count
+    return withTable(c, function(t) {
+      var shots = t.shots && typeof t.shots === "object" ? t.shots : {}
+      shots[weapon.name] = left
+      t.shots = shots
+    })
+  }
+  if (countsAmmo(c) && weapon.ammo) return setAmmo(c, weapon.ammo, ammoOf(c, weapon.ammo) - count)
+  return null
+}
+
+// Reloading fills the weapon, from what's carried when ammunition is
+// counted. Null when there's nothing to do.
+function reload(c, weapon) {
+  if (!weapon || !(weapon.shots > 0)) return null
+  var left = shotsLeft(c, weapon)
+  var need = weapon.shots - left
+  var counted = countsAmmo(c) && !!weapon.ammo
+  var take = counted ? Math.min(need, ammoOf(c, weapon.ammo)) : need
+  if (take <= 0) return null
+  return withTable(c, function(t) {
+    var shots = t.shots && typeof t.shots === "object" ? t.shots : {}
+    shots[weapon.name] = left + take
+    t.shots = shots
+    if (counted) {
+      var ammo = t.ammo && typeof t.ammo === "object" ? t.ammo : {}
+      ammo[weapon.ammo] = ammoOf(c, weapon.ammo) - take
+      t.ammo = ammo
+    }
+  })
+}
+
+// A Gunslinger's firearm misfires when the d20 shows its Misfire score or
+// less; it fires again once repaired.
+function misfires(weapon, natural) {
+  return !!weapon && weapon.misfire > 0 && natural > 0 && natural <= weapon.misfire
+}
+
+function misfired(c, weapon) {
+  var m = tableOf(c).misfired
+  return !!weapon && !!m && typeof m === "object" && m[weapon.name] === true
+}
+
+function setMisfired(c, weapon, on) {
+  return withTable(c, function(t) {
+    var m = t.misfired && typeof t.misfired === "object" ? t.misfired : {}
+    if (on) m[weapon.name] = true
+    else delete m[weapon.name]
+    t.misfired = m
+  })
+}

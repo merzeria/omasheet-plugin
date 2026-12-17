@@ -43,6 +43,13 @@ character tracker that writes XP and level into each character's PDF sheet.
   mastery is offered: Vex gives your next attack Advantage, Graze deals its
   damage on a miss, Topple shows its save DC. Masteries come from the
   Omasheet app or the sheet ("Rapier (Vex)").
+- **Guns:** a weapon with Reload shows the shots left in it (`12/15`);
+  each attack spends one, an empty gun won't fire, and a click on the count
+  reloads it. Burst fire spends ten. A Gunslinger's firearm misfires on its
+  Misfire score or less, and fires again once marked repaired. Ammunition
+  itself is only counted when the Omasheet app's *Count ammunition* switch
+  is on (it's off by default, as many tables play): then attacks with a bow
+  or sling spend it, and reloads take from it.
 - **Death saves and conditions:** at 0 hit points the Sheet tab counts
   death saves; `0` rolls one, damage while down is a failure, and healing
   ends them. Conditions and exhaustion show with what they do; `k` switches
