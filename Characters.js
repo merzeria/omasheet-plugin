@@ -776,3 +776,11 @@ function attackMode(mode, vexed) {
   if (!vexed) return mode
   return mode === "dis" ? "normal" : "adv"
 }
+
+// Whether the panel may move to another folder now: at once the first time,
+// and otherwise only with no sheet write queued or running, so each write is
+// recorded in the list it was made for.
+function mayChangeFolder(current, wanted, busy) {
+  if (wanted === current) return false
+  return current === "" || !busy
+}

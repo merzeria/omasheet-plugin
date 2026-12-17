@@ -107,20 +107,43 @@ Panel {
   // The app's settings are read before any folder is chosen, so the panel
   // never reads (or saves to) Documents/Omasheet on its way to the app's.
   property bool appSettingsRead: false
-  readonly property string dataDir: documentsReady && appSettingsRead
+  readonly property string wantedDir: documentsReady && appSettingsRead
     ? Chars.dataFolderFor(root.opts, root.appSettings, root.documentsDir, root.dataHome) : ""
-  // Another folder: nothing read from the last one may be saved into it, so
-  // the list starts empty until the new one is read, and hit points still
-  // waiting to go into a sheet are dropped.
+  // The folder in use. It moves to wantedDir only once every sheet write is
+  // done and recorded in the list it was made for: a level-up written to a
+  // PDF is never left unrecorded, to be offered (and its hit points added)
+  // again. Hit points still waiting are written first.
+  property string dataDir: ""
+  onWantedDirChanged: Qt.callLater(root.settleFolder)
+  function settleFolder() {
+    if (root.wantedDir === root.dataDir) return
+    if (hpWriteTimer.running) {
+      hpWriteTimer.stop()
+      root.writeDirtyHp()
+    }
+    var busy = sheetProc.running || root.currentJob !== null || root.jobs.length > 0
+    if (!Chars.mayChangeFolder(root.dataDir, root.wantedDir, busy)) {
+      root.setStatus(strings.t("settings.folder.waiting"), false)
+      folderRetry.restart()
+      return
+    }
+    var waited = root.dataDir !== ""
+    root.dataDir = root.wantedDir
+    if (waited && root.status === strings.t("settings.folder.waiting")) root.setStatus("", false)
+  }
+  // Asked again shortly while writes finish (a process can still count as
+  // running just after its answer arrived).
+  Timer {
+    id: folderRetry
+    interval: 300
+    onTriggered: root.settleFolder()
+  }
+  // Another folder: the list is read afresh, and what was shown for the
+  // last one's characters goes.
   onDataDirChanged: {
     root.characters = []
     root.storeText = ""
-    root.hpDirty = []
-    hpWriteTimer.stop()
     root.selectedIndex = 0
-    // Sheet jobs for the last folder's characters: those waiting are
-    // dropped, and one running has its answer ignored (finishJob).
-    root.jobs = []
     root.plans = ({})
     root.hpChoices = ({})
     root.masteryWeapon = null
@@ -418,17 +441,19 @@ Panel {
     if (index < all.length) useResource(c.id, all[index].name, 1)
   }
 
+  function writeDirtyHp() {
+    var ids = root.hpDirty
+    root.hpDirty = []
+    for (var i = 0; i < ids.length; i++) {
+      var c = root.characterById(ids[i])
+      if (c && !Chars.needsLevelUp(c)) root.queueWrite(c.id)
+    }
+  }
+
   Timer {
     id: hpWriteTimer
     interval: 2500
-    onTriggered: {
-      var ids = root.hpDirty
-      root.hpDirty = []
-      for (var i = 0; i < ids.length; i++) {
-        var c = root.characterById(ids[i])
-        if (c && !Chars.needsLevelUp(c)) root.queueWrite(c.id)
-      }
-    }
+    onTriggered: root.writeDirtyHp()
   }
 
   function hpArgs(c) {
@@ -1135,11 +1160,11 @@ Panel {
   }
 
   function runNextJob() {
-    if (root.jobs.length === 0) return
+    // With nothing left to write, a folder change waiting on it goes ahead.
+    if (root.jobs.length === 0) { Qt.callLater(root.settleFolder); return }
     if (sheetProc.running) { retryJobs.restart(); return }
     var job = root.jobs[0]
     root.jobs = root.jobs.slice(1)
-    job.dir = root.dataDir
 
     if (job.kind === "read") {
       root.currentJob = job
@@ -1220,11 +1245,6 @@ Panel {
     try { result = JSON.parse(String(output || "").trim().split("\n").pop()) } catch (e) { result = null }
 
     if (!job) return
-    // The folder changed while it ran: its answer is for another list.
-    if (job.dir !== root.dataDir) {
-      Qt.callLater(runNextJob)
-      return
-    }
     if (job.kind === "spellbook") {
       var read = !!result && result.ok === true
       setSpellbook(job.id, read ? { pdf: job.pdf, book: Chars.normalizeSpellbook(result), loading: false, failed: false }

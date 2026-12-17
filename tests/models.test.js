@@ -520,6 +520,11 @@ console.log("resources ok")
   same(C.buttonFace("hp", null, docs), { kind: "die" })
   same(C.buttonFace("hp", { hp: { max: 20 } }, docs), { kind: "hp", text: "0/20", low: true })      // no current yet
   same(C.buttonFace("hp", { hp: { current: "7", max: "20", temp: "x" } }, docs), { kind: "hp", text: "7/20", low: false })
+  // Another folder waits for sheet writes; the first is taken at once.
+  assert.strictEqual(C.mayChangeFolder("", "/a", true), true)
+  assert.strictEqual(C.mayChangeFolder("/a", "/b", true), false)
+  assert.strictEqual(C.mayChangeFolder("/a", "/b", false), true)
+  assert.strictEqual(C.mayChangeFolder("/a", "/a", false), false)
   console.log("settings ok")
 }
 

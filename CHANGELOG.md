@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.1
+
+A change of characters folder (in the Omasheet app or the plugin's
+settings) now waits until every sheet write under way is done and recorded
+in the list it was made for, and hit points waiting to be written are
+written first. 1.5.0 could drop the record of a level-up already written to
+the sheet, and offer it again.
+
 ## 1.5.0
 
 Settings, in a new ⚙ tab:

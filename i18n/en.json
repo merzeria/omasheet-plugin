@@ -265,5 +265,6 @@
   "mastery.vexHit": "Hit: Advantage on the next attack",
   "mastery.grazeMiss": "Missed: Graze for %1",
   "mastery.vexCancel": "Not now",
-  "mastery.dismiss": "Close"
+  "mastery.dismiss": "Close",
+  "settings.folder.waiting": "The characters folder changes once the sheet being written is done."
 }
