@@ -71,11 +71,11 @@ BarWidget {
     function hide(): void { root.close() }
     function toggle(): void { root.togglePanel() }
     function roll(notation: string): void { if (root.panelItem) root.panelItem.rollText(notation) }
-    function dice(): void { if (root.panelItem) { root.panelItem.tab = "dice"; root.open() } }
-    function characters(): void { if (root.panelItem) { root.panelItem.tab = "characters"; root.open() } }
-    function sheet(): void { if (root.panelItem) { root.panelItem.tab = "sheet"; root.open() } }
-    function features(): void { if (root.panelItem) { root.panelItem.tab = "features"; root.open() } }
-    function spells(): void { if (root.panelItem) { root.panelItem.tab = "spells"; root.open() } }
+    function dice(): void { if (root.panelItem) { root.open(); root.panelItem.tab = "dice" } }
+    function characters(): void { if (root.panelItem) { root.open(); root.panelItem.tab = "characters" } }
+    function sheet(): void { if (root.panelItem) { root.open(); root.panelItem.tab = "sheet" } }
+    function features(): void { if (root.panelItem) { root.open(); root.panelItem.tab = "features" } }
+    function spells(): void { if (root.panelItem) { root.open(); root.panelItem.tab = "spells" } }
     function app(): void { if (root.panelItem) root.panelItem.openSelectedInApp() }
   }
 

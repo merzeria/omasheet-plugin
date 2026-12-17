@@ -724,10 +724,11 @@ function buttonFace(mode, c, folder) {
     var token = picturesOf(c, folder).token
     if (token) return { kind: "portrait", url: token }
   }
-  if (mode === "hp" && c.hp && c.hp.max > 0) {
-    var temp = Math.max(0, c.hp.temp || 0)
-    return { kind: "hp", text: Math.max(0, c.hp.current) + (temp > 0 ? "+" + temp : "") + "/" + c.hp.max,
-             low: c.hp.current <= c.hp.max / 4 }
+  if (mode === "hp" && c.hp && Number(c.hp.max) > 0) {
+    var max = Math.round(Number(c.hp.max))
+    var current = Math.max(0, Math.round(Number(c.hp.current) || 0))
+    var temp = Math.max(0, Math.round(Number(c.hp.temp) || 0))
+    return { kind: "hp", text: current + (temp > 0 ? "+" + temp : "") + "/" + max, low: current <= max / 4 }
   }
   return { kind: "die" }
 }

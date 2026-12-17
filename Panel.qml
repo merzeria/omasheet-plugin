@@ -34,10 +34,19 @@ Panel {
   // The plugin's settings, kept with the widget in the bar's shell.json;
   // the Settings tab changes them through `omarchy bar set`.
   readonly property var opts: Chars.readSettings(root.settings)
+  // One `omarchy bar set` at a time: a setting changed while another is
+  // being saved waits its turn rather than being lost.
+  property var pendingOptions: []
   function setOption(key, value) {
     var args = ["omarchy", "bar", "set", root.moduleName, key, typeof value === "string" ? value : JSON.stringify(value)]
     if (typeof value !== "string") args.push("--json")
-    optionProc.command = args
+    root.pendingOptions = root.pendingOptions.filter(function(a) { return a[4] !== key }).concat([args])
+    root.nextOption()
+  }
+  function nextOption() {
+    if (optionProc.running || root.pendingOptions.length === 0) return
+    optionProc.command = root.pendingOptions[0]
+    root.pendingOptions = root.pendingOptions.slice(1)
     optionProc.running = true
   }
   // A folder typed in Settings: used only if it's a whole path to a folder
@@ -66,6 +75,7 @@ Panel {
     id: optionProc
     onExited: function(exitCode) {
       if (exitCode !== 0) root.setStatus(strings.t("settings.failed"), true)
+      Qt.callLater(root.nextOption)
     }
   }
 
@@ -94,7 +104,10 @@ Panel {
   // settings, or else Documents/Omasheet. Empty until Documents is known and
   // any old list has moved in.
   property bool documentsReady: false
-  readonly property string dataDir: documentsReady
+  // The app's settings are read before any folder is chosen, so the panel
+  // never reads (or saves to) Documents/Omasheet on its way to the app's.
+  property bool appSettingsRead: false
+  readonly property string dataDir: documentsReady && appSettingsRead
     ? Chars.dataFolderFor(root.opts, root.appSettings, root.documentsDir, root.dataHome) : ""
   // Another folder: nothing read from the last one may be saved into it, so
   // the list starts empty until the new one is read, and hit points still
@@ -105,6 +118,13 @@ Panel {
     root.hpDirty = []
     hpWriteTimer.stop()
     root.selectedIndex = 0
+    // Sheet jobs for the last folder's characters: those waiting are
+    // dropped, and one running has its answer ignored (finishJob).
+    root.jobs = []
+    root.plans = ({})
+    root.hpChoices = ({})
+    root.masteryWeapon = null
+    root.vexed = false
   }
   readonly property string dataHome: Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")
   readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
@@ -117,8 +137,20 @@ Panel {
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
-    onLoaded: root.appSettings = Chars.parseAppSettings(text())
-    onLoadFailed: root.appSettings = { folder: "", sample: false }
+    onLoaded: {
+      root.appSettings = Chars.parseAppSettings(text())
+      root.appSettingsRead = true
+    }
+    onLoadFailed: {
+      root.appSettings = { folder: "", sample: false }
+      root.appSettingsRead = true
+    }
+  }
+  // Should the file view never answer, the folder is chosen without it.
+  Timer {
+    interval: 3000
+    running: !root.appSettingsRead
+    onTriggered: root.appSettingsRead = true
   }
   readonly property string storePath: dataDir === "" ? "" : dataDir + "/characters.json"
   // The interpreter that runs sheet.py, isolated from the user's Python
@@ -145,6 +177,9 @@ Panel {
     appCheck.running = true
     if (root.opts.openOn !== "last") root.tab = root.opts.openOn
     appIni.reload()
+    // A list that didn't exist when the folder was chosen can't be watched;
+    // it's looked for again each time the panel opens until there is one.
+    if (root.characters.length === 0 && root.storePath !== "") store.reload()
     root.controller.show()
   }
 
@@ -258,6 +293,11 @@ Panel {
   // offered, and Vex's advantage waiting for the next attack.
   property var masteryWeapon: null
   property bool vexed: false
+  // Another character: their weapons, not the last one's.
+  onSelectedIndexChanged: {
+    root.masteryWeapon = null
+    root.vexed = false
+  }
 
   function rollAttack(weapon) {
     var vex = root.vexed
@@ -1099,6 +1139,7 @@ Panel {
     if (sheetProc.running) { retryJobs.restart(); return }
     var job = root.jobs[0]
     root.jobs = root.jobs.slice(1)
+    job.dir = root.dataDir
 
     if (job.kind === "read") {
       root.currentJob = job
@@ -1179,6 +1220,11 @@ Panel {
     try { result = JSON.parse(String(output || "").trim().split("\n").pop()) } catch (e) { result = null }
 
     if (!job) return
+    // The folder changed while it ran: its answer is for another list.
+    if (job.dir !== root.dataDir) {
+      Qt.callLater(runNextJob)
+      return
+    }
     if (job.kind === "spellbook") {
       var read = !!result && result.ok === true
       setSpellbook(job.id, read ? { pdf: job.pdf, book: Chars.normalizeSpellbook(result), loading: false, failed: false }
@@ -1350,7 +1396,7 @@ Panel {
         if (dx !== 0) root.tab = order[Math.max(0, Math.min(order.length - 1, order.indexOf(root.tab) + (dx > 0 ? 1 : -1)))]
         else if (root.tab === "features") root.moveFeature(dy)
         else if (root.tab === "spells") root.moveSpell(dy)
-        else if (root.tab !== "dice") root.moveSelection(dy)
+        else if (root.tab !== "dice" && root.tab !== "settings") root.moveSelection(dy)
       }
       onActivateRequested: {
         if (root.tab === "dice") root.rollPool()
@@ -1366,7 +1412,7 @@ Panel {
             Qt.callLater(root.revealFeature)
           }
         }
-        else if (root.selectedCharacter) root.editingXpId = root.selectedCharacter.id
+        else if (root.tab === "characters" && root.selectedCharacter) root.editingXpId = root.selectedCharacter.id
       }
       onCloseRequested: root.close()
       onTabRequested: function(direction) { root.switchPanel(direction) }

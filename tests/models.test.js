@@ -518,6 +518,8 @@ console.log("resources ok")
   same(C.buttonFace("portrait", { id: "mira", hp: { current: 1, max: 1 } }, docs), { kind: "die" })   // no picture
   same(C.buttonFace("hp", { hp: { current: 0, max: 0 } }, docs), { kind: "die" })                     // hit points unknown
   same(C.buttonFace("hp", null, docs), { kind: "die" })
+  same(C.buttonFace("hp", { hp: { max: 20 } }, docs), { kind: "hp", text: "0/20", low: true })      // no current yet
+  same(C.buttonFace("hp", { hp: { current: "7", max: "20", temp: "x" } }, docs), { kind: "hp", text: "7/20", low: false })
   console.log("settings ok")
 }
 
