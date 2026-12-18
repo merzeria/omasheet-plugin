@@ -521,12 +521,41 @@ function spendHitDie(c) {
 
 // ---------------------------------------------------------------- guns
 
+// Per-weapon records are keyed by the weapon's name, which comes from the
+// sheet: only a name of the weapon's own, never one an object already has,
+// and at most this many, the oldest going first.
+var GUN_RECORDS = 24
+
+function gunKey(weapon) {
+  var name = weapon && typeof weapon.name === "string" ? weapon.name : ""
+  if (name === "" || name.length > 40 || name in {}) return ""
+  return name
+}
+
+function recordOf(table, field) {
+  var r = table[field]
+  return r && typeof r === "object" && !Array.isArray(r) ? r : {}
+}
+
+function ownValue(record, key) {
+  return key !== "" && Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined
+}
+
+// A copy with `key` set last (or left out), and no more than GUN_RECORDS.
+function withRecord(record, key, value) {
+  var out = {}
+  var keys = Object.keys(record).filter(function(k) { return k !== key && !(k in {}) })
+  if (value !== undefined) keys = keys.slice(Math.max(0, keys.length - (GUN_RECORDS - 1)))
+  for (var i = 0; i < keys.length; i++) out[keys[i]] = record[keys[i]]
+  if (value !== undefined) out[key] = value
+  return out
+}
+
 // Shots left before a weapon with Reload must be reloaded: what the table
 // last counted, or a full load.
 function shotsLeft(c, weapon) {
   if (!weapon || !(weapon.shots > 0)) return 0
-  var shots = tableOf(c).shots
-  var n = shots && typeof shots === "object" ? Number(shots[weapon.name]) : NaN
+  var n = Number(ownValue(recordOf(tableOf(c), "shots"), gunKey(weapon)))
   return isFinite(n) && n >= 0 ? Math.min(weapon.shots, Math.floor(n)) : weapon.shots
 }
 
@@ -563,12 +592,10 @@ function canFire(c, weapon, count) {
 function fire(c, weapon, count) {
   if (canFire(c, weapon, count) !== "") return null
   if (weapon.shots > 0) {
+    var key = gunKey(weapon)
+    if (key === "") return null
     var left = shotsLeft(c, weapon) - count
-    return withTable(c, function(t) {
-      var shots = t.shots && typeof t.shots === "object" ? t.shots : {}
-      shots[weapon.name] = left
-      t.shots = shots
-    })
+    return withTable(c, function(t) { t.shots = withRecord(recordOf(t, "shots"), key, left) })
   }
   if (countsAmmo(c) && weapon.ammo) return setAmmo(c, weapon.ammo, ammoOf(c, weapon.ammo) - count)
   return null
@@ -577,16 +604,14 @@ function fire(c, weapon, count) {
 // Reloading fills the weapon, from what's carried when ammunition is
 // counted. Null when there's nothing to do.
 function reload(c, weapon) {
-  if (!weapon || !(weapon.shots > 0)) return null
+  if (!weapon || !(weapon.shots > 0) || gunKey(weapon) === "") return null
   var left = shotsLeft(c, weapon)
   var need = weapon.shots - left
   var counted = countsAmmo(c) && !!weapon.ammo
   var take = counted ? Math.min(need, ammoOf(c, weapon.ammo)) : need
   if (take <= 0) return null
   return withTable(c, function(t) {
-    var shots = t.shots && typeof t.shots === "object" ? t.shots : {}
-    shots[weapon.name] = left + take
-    t.shots = shots
+    t.shots = withRecord(recordOf(t, "shots"), gunKey(weapon), left + take)
     if (counted) {
       var ammo = t.ammo && typeof t.ammo === "object" ? t.ammo : {}
       ammo[weapon.ammo] = ammoOf(c, weapon.ammo) - take
@@ -602,15 +627,12 @@ function misfires(weapon, natural) {
 }
 
 function misfired(c, weapon) {
-  var m = tableOf(c).misfired
-  return !!weapon && !!m && typeof m === "object" && m[weapon.name] === true
+  return ownValue(recordOf(tableOf(c), "misfired"), gunKey(weapon)) === true
 }
 
 function setMisfired(c, weapon, on) {
+  var key = gunKey(weapon)
   return withTable(c, function(t) {
-    var m = t.misfired && typeof t.misfired === "object" ? t.misfired : {}
-    if (on) m[weapon.name] = true
-    else delete m[weapon.name]
-    t.misfired = m
+    if (key !== "") t.misfired = withRecord(recordOf(t, "misfired"), key, on ? true : undefined)
   })
 }

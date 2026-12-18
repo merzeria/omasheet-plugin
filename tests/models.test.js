@@ -612,5 +612,20 @@ console.log("resources ok")
   // What other characters' tables hold is not touched, nor is what's odd.
   assert.strictEqual(R.shotsLeft({ extras: { table: { shots: { Shotgun: "x" } } } }, shotgun), 2)
   assert.strictEqual(R.shotsLeft({ extras: { table: { shots: { Shotgun: 99 } } } }, shotgun), 2)
+  // Names an object already has are no keys; old records make way.
+  const proto = { name: "__proto__", shots: 2, burst: false, misfire: 1, ammo: "bullets" }
+  const ctor = { name: "constructor", shots: 2, burst: false, misfire: 1, ammo: "bullets" }
+  let d = { equipment: {}, extras: {} }
+  assert.strictEqual(R.fire(d, proto, 1), null)
+  assert.strictEqual(R.shotsLeft(d, ctor), 2)
+  assert.strictEqual(R.misfired(d, ctor), false)
+  assert.strictEqual(R.setMisfired(d, proto, true).table.misfired, undefined)
+  for (let i = 0; i < 40; i++) {
+    d = Object.assign({}, d, { extras: R.fire(d, { name: "Gun " + i, shots: 6, burst: false, misfire: 0, ammo: "" }, 1) })
+  }
+  const kept = Object.keys(d.extras.table.shots)
+  assert.strictEqual(kept.length, 24)
+  assert.strictEqual(kept[23], "Gun 39")
+  assert.strictEqual(kept[0], "Gun 16")
   console.log("guns ok")
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1
+
+- The shots and misfires kept for each gun use only names of the weapon's
+  own (never one a JavaScript object already has), and keep the latest 24,
+  so a long campaign never grows the character past what the list holds.
+
 ## 1.6.0
 
 - Guns: shots left in a weapon with Reload, counted on each attack and
