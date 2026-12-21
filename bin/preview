@@ -8,8 +8,8 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 out="${1:-$repo/preview.png}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/config" "$work/home/Documents/Omasheet" "$work/home/.config" "$work/shots"
-cp "$repo/tests/preview-characters.json" "$work/home/Documents/Omasheet/characters.json"
+mkdir -p "$work/config" "$work/home/Documents/CharKeep" "$work/home/.config" "$work/shots"
+cp "$repo/tests/preview-characters.json" "$work/home/Documents/CharKeep/characters.json"
 # Its own config folder, so even the Documents folder is the made-up one;
 # the rest (theme, fonts) is linked from the real one.
 for item in "${XDG_CONFIG_HOME:-$HOME/.config}"/*; do

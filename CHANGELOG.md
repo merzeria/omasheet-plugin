@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0
+
+The Omasheet app is now [Character Keeper](https://github.com/merzeria/charkeep), and the bar follows it there:
+
+- Characters are read from `~/Documents/CharKeep`, and the app's settings from `~/.config/charkeep/charkeep.ini`, so a folder chosen there or its sample party is still followed.
+- Middle click, `e` and *Level up in Character Keeper* open the `charkeep` app, and bring its window forward when it's already open.
+- The sheet helper is the app's current one, and keeps its downloads in `~/.cache/charkeep`, shared with the app.
+- The Blood Hunter's Blood Maledict and the Mystic's psi points are counted, as in the app.
+
 ## 1.6.1
 
 - The shots and misfires kept for each gun use only names of the weapon's

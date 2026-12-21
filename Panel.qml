@@ -100,12 +100,12 @@ Panel {
   // ---- Character state
 
   // The list lives beside the sheets the app makes: in the folder chosen in
-  // the Omasheet app (or its sample party), a folder set in this plugin's
-  // settings, or else Documents/Omasheet. Empty until Documents is known and
+  // the Character Keeper app (or its sample party), a folder set in this plugin's
+  // settings, or else Documents/CharKeep. Empty until Documents is known and
   // any old list has moved in.
   property bool documentsReady: false
   // The app's settings are read before any folder is chosen, so the panel
-  // never reads (or saves to) Documents/Omasheet on its way to the app's.
+  // never reads (or saves to) Documents/CharKeep on its way to the app's.
   property bool appSettingsRead: false
   readonly property string wantedDir: documentsReady && appSettingsRead
     ? Chars.dataFolderFor(root.opts, root.appSettings, root.documentsDir, root.dataHome) : ""
@@ -156,7 +156,7 @@ Panel {
   property var appSettings: ({ folder: "", sample: false })
   FileView {
     id: appIni
-    path: root.configHome + "/omasheet/omasheet.ini"
+    path: root.configHome + "/charkeep/charkeep.ini"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
@@ -454,7 +454,7 @@ Panel {
   }
 
   // ---- Resources, hit dice and rests, kept in extras.table the way the
-  // Omasheet app keeps them, so both show the same.
+  // Character Keeper app keeps them, so both show the same.
 
   // A long rest: hit points, resources, and hit dice (all in the 2024 rules,
   // half in the 2014 ones).
@@ -590,7 +590,7 @@ Panel {
   }
 
   // The rows the tab shows, sections and features in order: the sheet's,
-  // less those hidden in the Omasheet app, then the character's own (added
+  // less those hidden in the Character Keeper app, then the character's own (added
   // there). A character without a sheet has the app's builder's instead.
   function featureRows(c) {
     var out = []
@@ -876,13 +876,13 @@ Panel {
     printErrors: false
   }
 
-  // The Omasheet app is a separate install; its button shows only when it's
+  // The Character Keeper app is a separate install; its button shows only when it's
   // there. Asked again each time the panel opens, so installing it later counts.
   property bool hasApp: false
   Component.onCompleted: appCheck.running = true
   Process {
     id: appCheck
-    command: ["sh", "-c", "command -v omasheet"]
+    command: ["sh", "-c", "command -v charkeep"]
     onExited: function(exitCode) { root.hasApp = exitCode === 0 }
   }
 
@@ -898,7 +898,7 @@ Panel {
       // folder is set up; the list never goes loose in there.
       var home = Quickshell.env("HOME")
       if (dir === "" || dir.charAt(0) !== "/" || dir === home) dir = home + "/Documents"
-      root.documentsDir = dir + "/Omasheet"
+      root.documentsDir = dir + "/CharKeep"
       moveProc.running = true
     }
   }
@@ -927,7 +927,7 @@ Panel {
   property string storeText: ""
 
   function save(list) {
-    // The Omasheet app may have saved the list since it was read: read it
+    // The Character Keeper app may have saved the list since it was read: read it
     // again now, and keep the app's changes to everything this save didn't
     // touch.
     var base = root.characters
@@ -1151,7 +1151,7 @@ Panel {
     save(Chars.removeCharacter(root.characters, id))
   }
 
-  // The Omasheet app takes level-ups with choices: an ability increase or a
+  // The Character Keeper app takes level-ups with choices: an ability increase or a
   // feat, a subclass, spells.
   // An open window takes the character and comes to the front (the app
   // keeps one window per list); otherwise the app starts on it. The id goes
@@ -1173,12 +1173,12 @@ Panel {
       return
     }
     Quickshell.execDetached(["sh", "-c",
-      "addr=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.class == \"omasheet\") | .address' | head -n1)\n" +
+      "addr=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.class == \"charkeep\") | .address' | head -n1)\n" +
       "if [ -n \"$addr\" ]; then\n" +
-      "  omasheet \"$1\" >/dev/null 2>&1\n" +
+      "  charkeep \"$1\" >/dev/null 2>&1\n" +
       "  hyprctl dispatch \"hl.dsp.focus({ window = \\\"address:$addr\\\" })\" >/dev/null 2>&1 || hyprctl dispatch focuswindow \"address:$addr\" >/dev/null 2>&1\n" +
-      "elif command -v uwsm-app >/dev/null; then exec setsid uwsm-app -- omasheet \"$1\"\n" +
-      "else exec setsid omasheet \"$1\"; fi",
+      "elif command -v uwsm-app >/dev/null; then exec setsid uwsm-app -- charkeep \"$1\"\n" +
+      "else exec setsid charkeep \"$1\"; fi",
       "sh", id || ""])
     root.close()
   }

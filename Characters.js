@@ -121,7 +121,7 @@ function makeId(name, existing) {
 function normalizeCharacter(raw) {
   if (!raw || typeof raw !== "object") return null
   var id = String(raw.id || "")
-  // A letter or digit first: the id is handed to omasheet as an argument.
+  // A letter or digit first: the id is handed to charkeep as an argument.
   if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) return null
   var name = cleanText(raw.name, MAX_NAME)
   if (name === "") return null
@@ -140,7 +140,7 @@ function normalizeCharacter(raw) {
     pdf: cleanPath(raw.pdf),
     stats: normalizeStats(raw.stats),
     hp: normalizeHp(raw.hp, raw.stats && raw.stats.maxHp),
-    // Kept for the Omasheet app, which records them at a level-up.
+    // Kept for the Character Keeper app, which records them at a level-up.
     subclass: normalizeSubclass(raw.subclass),
     feats: nameList(raw.feats, 40),
     spells: nameList(raw.spells, 200),
@@ -229,7 +229,7 @@ function parseStore(text, folder) {
   return out
 }
 
-// The list to save when another program (the Omasheet app) saved the file
+// The list to save when another program (the Character Keeper app) saved the file
 // after it was read: base is the list as read, ours the panel's change of it,
 // theirs the file as it is now. A character the panel changed, added or
 // removed is taken from ours; every other from theirs, so the other
@@ -616,7 +616,7 @@ function weaponUse(name, notes, raw) {
   }
 }
 
-// The numbers to roll with. The Omasheet app keeps its own in extras.app,
+// The numbers to roll with. The Character Keeper app keeps its own in extras.app,
 // counting what's carried, feats and items; they're used while they're for
 // the character's level (a level-up here makes them old until the app has
 // seen it), and the sheet's otherwise.
@@ -720,7 +720,7 @@ function cleanFolder(value) {
   return p
 }
 
-// The Omasheet app's own settings file (Qt's ini format): the folder chosen
+// The Character Keeper app's own settings file (Qt's ini format): the folder chosen
 // in its Settings, and whether it's on the sample party.
 function parseAppSettings(text) {
   var out = { folder: "", sample: false }
@@ -753,10 +753,10 @@ function iniValue(raw) {
 }
 
 // Where the characters are: a folder set for the plugin, else the app's
-// (its sample party while it's on that), else Documents/Omasheet.
+// (its sample party while it's on that), else Documents/CharKeep.
 function dataFolderFor(settings, app, documentsDir, dataHome) {
   if (settings.folder) return settings.folder
-  if (app.sample && dataHome) return dataHome + "/omasheet/sample"
+  if (app.sample && dataHome) return dataHome + "/charkeep/sample"
   if (app.folder) return app.folder
   return documentsDir
 }

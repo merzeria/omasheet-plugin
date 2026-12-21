@@ -83,7 +83,7 @@ assert.strictEqual(C.applyLevelInput("-5", 3).level, 1)
 assert(!C.applyLevelInput("300xp", 3).ok)
 same(C.parseStore(C.serializeStore([brannoc])), [brannoc])
 
-// What the Omasheet app records at a level-up survives the plugin's own saves,
+// What the Character Keeper app records at a level-up survives the plugin's own saves,
 // checked: only wiki links, plain names, no duplicates.
 const leveled = C.normalizeCharacter({ id: "brannoc", name: "Brannoc", milestone: true, level: 4,
   subclass: { name: "Gunslinger", url: "https://dnd5e.wikidot.com/fighter:gunslinger" },
@@ -155,7 +155,7 @@ same(C.normalizeCharacter({ id: "y", name: "Y", extras: "nope" }).extras, null)
 
 // The folder travels: a sheet inside it is saved by its place there.
 {
-  const folder = "/home/a/Documents/Omasheet"
+  const folder = "/home/a/Documents/CharKeep"
   const moved = C.parseStore(JSON.stringify({ characters: [
     { id: "a", name: "A", pdf: "A.pdf" }, { id: "b", name: "B", pdf: "/elsewhere/B.pdf" }, { id: "c", name: "C", pdf: "../up.pdf" }] }), folder)
   assert.strictEqual(moved[0].pdf, folder + "/A.pdf")
@@ -463,9 +463,9 @@ console.log("resources ok")
 // pictures: only the app's own files for that character, under the folder
 {
   const pic = { token: "pictures/gunnar-token-1797427724101.png", full: "pictures/gunnar-full-1797427577302.jpg" }
-  let p = C.picturesOf({ id: "gunnar", build: { picture: pic } }, "/home/a b/Documents/Omasheet")
-  assert.strictEqual(p.token, "file:///home/a%20b/Documents/Omasheet/pictures/gunnar-token-1797427724101.png")
-  assert.strictEqual(p.full, "file:///home/a%20b/Documents/Omasheet/pictures/gunnar-full-1797427577302.jpg")
+  let p = C.picturesOf({ id: "gunnar", build: { picture: pic } }, "/home/a b/Documents/CharKeep")
+  assert.strictEqual(p.token, "file:///home/a%20b/Documents/CharKeep/pictures/gunnar-token-1797427724101.png")
+  assert.strictEqual(p.full, "file:///home/a%20b/Documents/CharKeep/pictures/gunnar-full-1797427577302.jpg")
   assert.strictEqual(p.portrait, "")
   p = C.picturesOf({ id: "mira", build: { picture: pic } }, "/d")
   assert.strictEqual(p.token, ""); assert.strictEqual(p.full, "")
@@ -485,8 +485,8 @@ console.log("resources ok")
 {
   const d = C.readSettings(undefined)
   same([d.button, d.openOn, d.flash, d.folder], ["die", "last", true, ""])
-  const s = C.readSettings({ button: "portrait", openOn: "sheet", flash: false, folder: "/home/a/OneDrive/Omasheet/" })
-  same([s.button, s.openOn, s.flash, s.folder], ["portrait", "sheet", false, "/home/a/OneDrive/Omasheet"])
+  const s = C.readSettings({ button: "portrait", openOn: "sheet", flash: false, folder: "/home/a/OneDrive/CharKeep/" })
+  same([s.button, s.openOn, s.flash, s.folder], ["portrait", "sheet", false, "/home/a/OneDrive/CharKeep"])
   const odd = C.readSettings({ button: "<b>", openOn: "spellbook", flash: "false", folder: "relative/path" })
   same([odd.button, odd.openOn, odd.flash, odd.folder], ["die", "last", false, ""])
   for (const bad of ["/home/a/../etc", "/a/..", "/a\nb".replace("\\n", "\n"), "~/x", ""]) assert.strictEqual(C.cleanFolder(bad), "", bad)
@@ -496,16 +496,16 @@ console.log("resources ok")
   const app = C.parseAppSettings(ini)
   assert.strictEqual(app.folder, '/home/x/OneDrive/Bj\u00f8rn \u00c6r\u00f8, "Zo\u00eb"; 100% ok\\here')
   assert.strictEqual(app.sample, true)
-  same(C.parseAppSettings("[data]\nfolder=/plain/Omasheet\n"), { folder: "/plain/Omasheet", sample: false })
+  same(C.parseAppSettings("[data]\nfolder=/plain/CharKeep\n"), { folder: "/plain/CharKeep", sample: false })
   same(C.parseAppSettings("[data]\nfolder=/old\\x00f8\n").folder, "/old\u00f8")
   same(C.parseAppSettings(""), { folder: "", sample: false })
   same(C.parseAppSettings("[data]\nfolder=../../etc\n").folder, "")
 
   // Where the characters are.
-  const docs = "/home/a/Documents/Omasheet", home = "/home/a/.local/share"
+  const docs = "/home/a/Documents/CharKeep", home = "/home/a/.local/share"
   assert.strictEqual(C.dataFolderFor(d, { folder: "", sample: false }, docs, home), docs)
-  assert.strictEqual(C.dataFolderFor(d, { folder: "/home/a/OneDrive/Omasheet", sample: false }, docs, home), "/home/a/OneDrive/Omasheet")
-  assert.strictEqual(C.dataFolderFor(d, { folder: "/home/a/OneDrive/Omasheet", sample: true }, docs, home), home + "/omasheet/sample")
+  assert.strictEqual(C.dataFolderFor(d, { folder: "/home/a/OneDrive/CharKeep", sample: false }, docs, home), "/home/a/OneDrive/CharKeep")
+  assert.strictEqual(C.dataFolderFor(d, { folder: "/home/a/OneDrive/CharKeep", sample: true }, docs, home), home + "/charkeep/sample")
   assert.strictEqual(C.dataFolderFor({ folder: "/mnt/table" }, { folder: "/x", sample: true }, docs, home), "/mnt/table")
 
   // What the bar button shows.

@@ -1,7 +1,7 @@
 .pragma library
 
 // Class resources (Second Wind, Rage, Grit), hit dice and rests, as the
-// Omasheet app keeps them. What's used lives in a character's
+// Character Keeper app keeps them. What's used lives in a character's
 // extras.table, shared with the app:
 //   used         {"Second Wind": 1}
 //   custom       [{"name": "Luck", "max": 3, "recharge": "long"}, {"name": "Grit"}]
@@ -9,9 +9,9 @@
 // recharge: "short" (all back on a short rest), "shortOne" (one back on a
 // short rest, all on a long rest), or "long".
 
-// BEGIN rules: generated from the Omasheet app's rules.json by its
+// BEGIN rules: generated from the Character Keeper app's rules.json by its
 // bin/sync-plugin. Change them there.
-var HIT_DIE = {"artificer": 8, "barbarian": 12, "bard": 8, "cleric": 8, "druid": 8, "fighter": 10, "monk": 8, "paladin": 10, "ranger": 10, "rogue": 8, "sorcerer": 6, "warlock": 8, "wizard": 6}
+var HIT_DIE = {"artificer": 8, "barbarian": 12, "bard": 8, "blood": 10, "cleric": 8, "druid": 8, "fighter": 10, "monk": 8, "mystic": 8, "paladin": 10, "ranger": 10, "rogue": 8, "sorcerer": 6, "warlock": 8, "wizard": 6}
 var RULES = [
   {"name": "Second Wind", "rules": "2014", "recharge": "short", "class": "fighter", "uses": [[1, 1]]},
   {"name": "Second Wind", "rules": "2024", "recharge": "shortOne", "class": "fighter", "uses": [[1, 2], [4, 3], [10, 4]]},
@@ -36,7 +36,9 @@ var RULES = [
   {"name": "Arcane Recovery", "rules": "both", "recharge": "long", "class": "wizard", "uses": [[1, 1]]},
   {"name": "Flash of Genius", "rules": "both", "recharge": "long", "class": "artificer", "ability": "int", "from": 7},
   {"name": "Grit", "rules": "both", "recharge": "short", "subclass": "Gunslinger", "ability": "wis"},
-  {"name": "Superiority Dice", "rules": "both", "recharge": "short", "subclass": "Battle Master", "uses": [[3, 4], [7, 5], [15, 6]]}
+  {"name": "Superiority Dice", "rules": "both", "recharge": "short", "subclass": "Battle Master", "uses": [[3, 4], [7, 5], [15, 6]]},
+  {"name": "Blood Maledict", "rules": "2014", "recharge": "short", "class": "blood", "uses": [[1, 1], [6, 2], [13, 3], [17, 4]]},
+  {"name": "Psi Points", "rules": "2014", "recharge": "long", "class": "mystic", "uses": [[1, 4], [2, 6], [3, 14], [4, 17], [5, 27], [6, 32], [7, 38], [8, 44], [9, 57], [10, 64], [18, 71]]}
 ]
 var CONDITIONS = [
   {"name": "Blinded", "text": "Can't see; fails any check that needs sight. Attacks against it have advantage; its attacks have disadvantage."},
@@ -70,7 +72,7 @@ function classKey(className) {
 
 function rulesOf(c) { return c && c.rules === "2024" ? "2024" : "2014" }
 
-// ---- Several classes, as the Omasheet app keeps them in build.classes:
+// ---- Several classes, as the Character Keeper app keeps them in build.classes:
 // [{name: "Fighter", level: 3, subclass: {name}}, {name: "Wizard", level: 2}].
 // The character's className, subclass and level stay the first class's and
 // the total; when the total moved on without the list (a level-up here),
@@ -559,7 +561,7 @@ function shotsLeft(c, weapon) {
   return isFinite(n) && n >= 0 ? Math.min(weapon.shots, Math.floor(n)) : weapon.shots
 }
 
-// Counting ammunition is a table's choice, made in the Omasheet app; many
+// Counting ammunition is a table's choice, made in the Character Keeper app; many
 // play without it. Reloading is counted either way.
 function countsAmmo(c) { return !!(c && c.equipment && c.equipment.countAmmo === true) }
 

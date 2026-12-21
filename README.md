@@ -6,8 +6,8 @@ character tracker that writes XP and level into each character's PDF sheet.
 ![The Characters, Sheet and Dice tabs, with made-up characters](preview.png)
 
 - **Left click** opens the tray, **right click** rolls the tray's current dice,
-  **middle click** opens the [Omasheet app](https://github.com/merzeria/omasheet) on
-  the character last looked at (also *Omasheet* in the panel, `e`, or
+  **middle click** opens the [Character Keeper app](https://github.com/merzeria/charkeep) on
+  the character last looked at (also *Character Keeper* in the panel, `e`, or
   `omarchy-shell io.github.merzeria.omasheet app`). The panel and the app share
   one character list, and each follows the other's changes as they're saved; the
   Sheet tab rolls with the app's numbers, so a weapon added in the app is there.
@@ -21,7 +21,7 @@ character tracker that writes XP and level into each character's PDF sheet.
   Wind, Action Surge, Rage, Ki, Grit and more, with a box per use; `1`–`9` uses
   one) and hit dice (`d` rolls one with Constitution and heals by it); a short
   rest (`r`) and a long rest (`l`) bring back what the rules say. Resources you
-  added in the Omasheet app show here too. Every
+  added in the Character Keeper app show here too. Every
   ability check, save and skill, initiative, weapon attacks and damage, and spell
   attacks roll with the sheet's own numbers, under advantage or disadvantage;
   a natural 20 on an attack doubles that weapon's next damage dice.
@@ -29,10 +29,10 @@ character tracker that writes XP and level into each character's PDF sheet.
   species, feats) by name, with how often it can be used; click one, or
   `↑↓` and Enter, to read what it does, choices like trick shots included.
   Read from the sheet each time the tab opens, so a new D&D Beyond export
-  shows straight away. Features added in the Omasheet app are there too, and
+  shows straight away. Features added in the Character Keeper app are there too, and
   those hidden in the app are left out.
 - **Spells:** the character's spells by level, from their sheet or the
-  Omasheet app, with a box for each spell slot (click to use one or give it
+  Character Keeper app, with a box for each spell slot (click to use one or give it
   back). Open a spell to read what it does, looked up once on the wiki, and
   cast it with a slot of its level or higher, the pact slot, or as a ritual;
   `c` casts the highlighted one with its lowest slot. Prepared spells are
@@ -42,19 +42,19 @@ character tracker that writes XP and level into each character's PDF sheet.
   beside its attack (hover for what it does). After an attack with it the
   mastery is offered: Vex gives your next attack Advantage, Graze deals its
   damage on a miss, Topple shows its save DC. Masteries come from the
-  Omasheet app or the sheet ("Rapier (Vex)").
+  Character Keeper app or the sheet ("Rapier (Vex)").
 - **Guns:** a weapon with Reload shows the shots left in it (`12/15`);
   each attack spends one, an empty gun won't fire, and a click on the count
   reloads it. Burst fire spends ten. A Gunslinger's firearm misfires on its
   Misfire score or less, and fires again once marked repaired. Ammunition
-  itself is only counted when the Omasheet app's *Count ammunition* switch
+  itself is only counted when the Character Keeper app's *Count ammunition* switch
   is on (it's off by default, as many tables play): then attacks with a bow
   or sling spend it, and reloads take from it.
 - **Death saves and conditions:** at 0 hit points the Sheet tab counts
   death saves; `0` rolls one, damage while down is a failure, and healing
   ends them. Conditions and exhaustion show with what they do; `k` switches
-  them on or off. Shared with the Omasheet app.
-- **Portraits:** a character given a picture in the Omasheet app shows its
+  them on or off. Shared with the Character Keeper app.
+- **Portraits:** a character given a picture in the Character Keeper app shows its
   round portrait on their card and on the Sheet tab; clicking it opens the
   full picture in the image viewer.
 - **Characters:** *Add from PDF* reads name, class, level and XP from a sheet.
@@ -70,9 +70,9 @@ character tracker that writes XP and level into each character's PDF sheet.
   - **Opens on:** the tab you left it on, or always Dice, Characters or Sheet.
   - **Last roll on the bar:** whether a roll's total shows beside the die
     for a few seconds.
-  - **Characters folder:** follows the Omasheet app, so a folder chosen in
+  - **Characters folder:** follows the Character Keeper app, so a folder chosen in
     its Settings (OneDrive, say), and its sample party, show here too.
-    Without the app it's `~/Documents/Omasheet`. Another folder can be set
+    Without the app it's `~/Documents/CharKeep`. Another folder can be set
     for the bar alone.
 
   They're kept with the widget in `~/.config/omarchy/shell.json`, so
@@ -90,17 +90,17 @@ omarchy pkg add python-pypdf   # only needed for writing to PDF sheets
 
 Update with `omarchy plugin update io.github.merzeria.omasheet`, and remove
 it with `omarchy plugin remove io.github.merzeria.omasheet`. Removing it
-leaves your characters and sheets in `~/Documents/Omasheet` (or the folder
+leaves your characters and sheets in `~/Documents/CharKeep` (or the folder
 the app uses); delete that folder yourself if you want them gone too.
 
-**What it touches.** The character list in `~/Documents/Omasheet`, or the
-folder chosen in the Omasheet app or the plugin's settings, and the
+**What it touches.** The character list in `~/Documents/CharKeep`, or the
+folder chosen in the Character Keeper app or the plugin's settings, and the
 PDF sheets you link to it, which it writes only when you give XP, a level or
 hit points, or press *Write*, keeping the file as it was before each write as
 `<sheet>.pdf.bak`. It reads class tables from the wikis named under
 *Level-ups* only when a level-up needs one, and keeps them in
-`~/.cache/omasheet`. It reads the Omasheet app's settings
-(`~/.config/omasheet/omasheet.ini`) to find the app's folder, and changes no
+`~/.cache/charkeep`. It reads the Character Keeper app's settings
+(`~/.config/charkeep/charkeep.ini`) to find the app's folder, and changes no
 configuration but its own settings in the bar's entry for it.
 
 ## Level-ups
@@ -121,7 +121,7 @@ hit dice, spell slots, every proficient save and skill, passive scores, weapon
 attack bonuses and spell save DC/attack (when the proficiency bonus changes),
 and adds the new features with a link to the wiki page.
 
-*Level up in Omasheet* appears when the separate [Omasheet desktop app](https://github.com/merzeria/omasheet) is
+*Level up in Character Keeper* appears when the separate [Character Keeper desktop app](https://github.com/merzeria/charkeep) is
 installed, and opens it on the character, for the level-ups with choices: an
 ability increase (carried through to everything it affects) or a feat, the
 subclass and its features, and new spells, written to the sheet at the end.
@@ -129,14 +129,14 @@ The app and this panel share the character list.
 
 The wiki is only contacted when a level-up needs a class table it has not
 seen, or when a spell is opened whose page it has not read; each page is
-kept in `~/.cache/omasheet` for 30 days (shared with the app). From a class
+kept in `~/.cache/charkeep` for 30 days (shared with the app). From a class
 table only feature names and table values are used; from a spell's page, its
 level, casting lines and text, shown as plain text. Without the wiki
 everything except the feature names and spell descriptions still works.
 
-Characters are saved in `~/Documents/Omasheet/characters.json`, beside the
-sheets the Omasheet app makes. To move to another computer, copy the whole
-`Omasheet` folder across: sheets kept inside it stay linked wherever the
+Characters are saved in `~/Documents/CharKeep/characters.json`, beside the
+sheets the Character Keeper app makes. To move to another computer, copy the whole
+`CharKeep` folder across: sheets kept inside it stay linked wherever the
 folder ends up. Sheets elsewhere keep their full path, so copy those to the
 same place, or move them into the folder first and link them again.
 Sheet updates need pypdf: `omarchy pkg add python-pypdf`.
@@ -162,7 +162,7 @@ bin/preview                                # remakes preview.png from made-up ch
 - `Panel.qml` is the panel, `BarWidget.qml` the d20 in the bar, and
   `i18n/en.json` every string the user sees.
 - `sheet.py` reads and writes PDF sheets and reads the wikis. It's shared
-  with the Omasheet app, which keeps the original; copy changes across.
+  with the Character Keeper app, which keeps the original; copy changes across.
 - Text from sheets, the wikis or the character file is shown as plain text,
   never rich text.
 
